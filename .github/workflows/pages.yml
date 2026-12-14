@@ -34,11 +34,13 @@ jobs:
           if [ -n "$CATALOG_URL" ]; then
             if curl --fail --silent --show-error --max-time 20 "$CATALOG_URL" -o .previous.json &&
                python -c "import json; assert isinstance(json.load(open('.previous.json'))['sources'], dict)"; then
-              mv .previous.json site/catalog.json
+              echo "已读取线上报价基线"
+            else
+              rm -f .previous.json
             fi
           fi
       - name: 采集报价
-        run: python collect.py
+        run: python collect.py --previous .previous.json
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

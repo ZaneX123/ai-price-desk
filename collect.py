@@ -1,4 +1,5 @@
 """从公开页面收集价格快照，按来源保留最近成功结果。"""
+import argparse
 import concurrent.futures
 import html
 import json
@@ -21,6 +22,8 @@ SOURCES = {
     'china': ('AI价网（aiprice.club）', 'https://aiprice.club/'),
     'apiPrice': ('AI API Price', 'https://aiapiprice.com/api/index.json'),
     'pick': ('PickAIPlan', 'https://pickaiplan.com/sitemap.xml'),
+    'smallMarkets': ('OpenPrice 商家名录', 'https://openprice.club/shops'),
+    'relay': ('AI API Price 中转站', 'https://aiapiprice.com/api/relays.json'),
     'open': ('OpenPrice', 'https://www.openprice.cc/card-products'),
     'official': ('官方价索引 · aiprice', 'https://aiprice.io/official/'),
     'api': ('OpenRouter', 'https://openrouter.ai/api/v1/models'),
@@ -318,6 +321,60 @@ def pick_plan(page, url, policy):
     return public_children(pages, policy, parse, workers=2)
 
 
+def small_market_shops(page, url, policy):
+    mapped_shops = {}
+    for row in parts(page, 'tr'):
+        cells = parts(row, 'td')
+        links = tags(row)
+        if not cells or not links:
+            continue
+        href = links[0].get('href', '')
+        if re.fullmatch(r'/shops/(?:kmdian|dzxp)-[a-z0-9-]+', href):
+            mapped_shops[urllib.parse.urljoin(url, href)] = clean(cells[0])
+
+    def parse(body, detail):
+        data = []
+        for row in parts(body, 'tr'):
+            cells = parts(row, 'td')
+            link = next((item for item in tags(row) if item.get('class') == 'product-link'), {})
+            target = link.get('href')
+            if len(cells) != 5 or not target:
+                continue
+            host = urllib.parse.urlsplit(target).hostname or ''
+            if not re.fullmatch(r'(?:www\.)?(?:kmdian\.com|dzxp\.me)', host):
+                continue
+            label = re.search(r'<a\b[^>]*class="product-link"[^>]*>(.*?)</a>', cells[0], re.S)
+            price = re.fullmatch(r'CNY\s*([\d,.]+)', clean(cells[1]))
+            if not label or not price:
+                continue
+            title = clean(label[1])
+            if not re.search(r'GPT|Codex|Claude|Gemini|Grok|Cursor|Muse|Trae|AI|谷歌云|千问|Kimi|即梦|Suno|DeepSeek|令牌|Token', title, re.I):
+                continue
+            inventory = clean(cells[2])
+            stock = inventory if inventory.isdigit() else '0' if '缺货' in inventory else None
+            data.append(offer(title, title, mapped_shops[detail], number(price[1].replace(',', '')),
+                              target, detail, stock, clean(cells[4])))
+        return data
+
+    return public_children(mapped_shops, policy, parse, workers=2)
+
+
+def api_relays(page, url, policy):
+    data = []
+    for station in json.loads(page)['stations']:
+        price = number(station.get('topup_ratio'))
+        domain = station.get('domain') or ''
+        if price is None or price <= 0 or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]+\.[A-Za-z]{2,}', domain):
+            continue
+        ratios = {label: number(station.get(key)) for label, key in
+                  [('GPT', 'chatgpt_ratio'), ('Claude', 'claude_ratio'), ('Gemini', 'gemini_ratio')]}
+        data.append(dict(product=station['station'], title=domain, seller=domain, price=price,
+                         currency='CNY', kind='中转充值', url='https://' + domain,
+                         evidence=station.get('url') or url, ratios=ratios,
+                         seen=station.get('collected_at') or '', models=station.get('model_count')))
+    return data
+
+
 def openprice(page, url, policy):
     data = []
     for row in parts(page, 'tr'):
@@ -384,7 +441,8 @@ def collect(source, old):
         if not policy.can_fetch(AGENT, url):
             raise ValueError('robots.txt 限制')
         adapter = {'radar': aiprice, 'good': good, 'open': openprice, 'official': official, 'api': api,
-                   'fee': fee_radar, 'china': china_prices, 'apiPrice': api_price, 'pick': pick_plan}[source]
+                   'fee': fee_radar, 'china': china_prices, 'apiPrice': api_price, 'pick': pick_plan,
+                   'smallMarkets': small_market_shops, 'relay': api_relays}[source]
         items = [item for item in adapter(get(url), url, policy) if item]
         prior_count = len(old.get('items', []))
         if not items or len(items) < prior_count * 0.45:
@@ -398,7 +456,17 @@ def collect(source, old):
 
 
 def main():
-    previous = json.loads(OUTPUT.read_text(encoding='utf-8'))['sources'] if OUTPUT.exists() else {}
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--previous', type=Path, help='上次部署的报价快照')
+    args = parser.parse_args()
+    previous = {}
+    for path in (OUTPUT, args.previous):
+        if not path or not path.is_file():
+            continue
+        for key, entry in json.loads(path.read_text(encoding='utf-8'))['sources'].items():
+            current = previous.get(key, {})
+            if not current or (entry.get('checked') or '') > (current.get('checked') or ''):
+                previous[key] = entry
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
         results = dict(zip(SOURCES, pool.map(lambda key: collect(key, previous.get(key, {})), SOURCES)))
     if not any(entry['state'] == 'ok' for entry in results.values()):

@@ -52,6 +52,10 @@
         <select id="platform"><option value="">全部交易平台</option></select>
         <label class="availability"><input type="checkbox" id="available" checked>隐藏缺货</label>
       </div>
+      <div id="api-filters" class="filters" hidden>
+        <label class="sr" for="api-view">API 报价类型</label>
+        <select id="api-view"><option value="api">模型输入／输出单价</option><option value="relay">中转站充值与公布倍率</option></select>
+      </div>
       <p id="notice" class="notice" hidden></p>
       <div id="results"></div>
       <button id="more" class="more" type="button" hidden>加载更多</button>

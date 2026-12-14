@@ -2,7 +2,7 @@
 
 const element = id => document.getElementById(id);
 const tabs = {
-  market: ['商家报价', '价格为单份挂牌价。有效期、质保和交付条件见原商品。', ['radar', 'good', 'fee', 'china', 'apiPrice', 'pick']],
+  market: ['商家报价', '价格为单份挂牌价。有效期、质保和交付条件见原商品。', ['radar', 'good', 'fee', 'china', 'apiPrice', 'pick', 'smallMarkets']],
   official: ['官方订阅', '按原币和账期显示，地区、税费及优惠以官网为准。', ['official']],
   api: ['模型 API', 'OpenRouter 每百万文本 Token 报价，其他用量按源站规则计费。', ['api']],
   open: ['平台行情', 'OpenPrice 公开分类页的在售起价及渠道数。', ['open']],
@@ -14,6 +14,7 @@ const stamp = new Intl.DateTimeFormat('zh-CN', {
 const query = element('search');
 const kind = element('kind');
 const sourceFilter = element('market-source');
+const apiView = element('api-view');
 const platformFilter = element('platform');
 const marketplaceLabels = ['16688 卡网', '链动小铺', '云猫寄售', '卡密小店', '电子小铺', '独立商家'];
 const sort = element('sort');
@@ -115,6 +116,7 @@ function card(item) {
   if (item.title !== item.product) wrap.append(node('p', item.title, 'title'));
   const price = node('div', (currentTab === 'open' ? '起 ' : '') + money(item.price, item.currency), 'price');
   if (item.output != null) price.append(node('small', ' 输入 / ' + money(item.output, item.currency) + ' 输出'));
+  if (item.ratios) price.append(node('small', ' / $1 站内额度'));
   if (item.period) price.append(node('small', ' / ' + item.period));
   wrap.append(price);
   const extras = [];
@@ -123,19 +125,27 @@ function card(item) {
     if (item.term) extras.push(item.term);
     if (item.warranty) extras.push(item.warranty);
   }
+  if (item.ratios) {
+    for (const [model, ratio] of Object.entries(item.ratios)) {
+      if (ratio != null) extras.push(model + ' ' + ratio + '×');
+    }
+    if (item.models) extras.push(item.models + ' 个模型');
+  }
   if (item.count) extras.push('来源标注 ' + item.count + ' 个在售渠道');
-  if (item.seen) extras.push('来源标注 ' + (/^\d{4}-\d{2}-\d{2}T/.test(item.seen) ? time(item.seen) : item.seen));
+  if (item.seen) extras.push('来源标注 ' + (/(?:Z|[+-]\d{2}:\d{2})$/.test(item.seen) ? time(item.seen) : item.seen));
   extras.push('采集 ' + time(item.checked));
   wrap.append(node('p', extras.join(' · '), 'evidence'));
   const links = node('div', null, 'card-actions');
   const name = {market:'打开商家商品', official:'查看官方定价', api:'查看模型', open:'查看分类报价'};
-  links.append(safeLink(item.evidence, item.label + ' ↗'), safeLink(item.url, (item.shop_only ? '到店查商品' : name[currentTab]) + ' ↗', 'primary'));
+  links.append(safeLink(item.evidence, item.label + ' ↗'), safeLink(item.url, (item.shop_only ? '到店查商品' : item.ratios ? '查看中转站' : name[currentTab]) + ' ↗', 'primary'));
   wrap.append(links);
   return wrap;
 }
 function render() {
   if (!catalog) return;
-  const [heading, description, keys] = tabs[currentTab];
+  const [heading, description, keys] = currentTab === 'api' && apiView.value === 'relay'
+    ? ['API 中转站', '充值比是购入 1 美元站内额度的人民币价格。各模型实际消耗还取决于站点倍率。', ['relay']]
+    : tabs[currentTab];
   const terms = query.value.toLowerCase().trim().split(/\s+/u).filter(Boolean);
   let rows = getRows(keys).filter(item => {
     const searchable = [item.product, item.title, item.seller, item.label, item.kind, item.platform, item.url].join(' ').toLowerCase();
@@ -148,6 +158,7 @@ function render() {
   element('list-title').textContent = heading;
   element('description').textContent = description;
   element('filters').hidden = currentTab !== 'market';
+  element('api-filters').hidden = currentTab !== 'api';
   element('result-count').textContent = rows.length ? rows.length + ' 条结果' : '0 条结果';
   const stale = keys.filter(key => catalog.sources[key] && outdated(catalog.sources[key])).map(key => catalog.sources[key].label);
   const notice = element('notice');
@@ -186,7 +197,7 @@ element('tabs').addEventListener('click', event => {
 });
 element('search-form').addEventListener('submit', event => { event.preventDefault(); reset(); });
 query.addEventListener('input', reset);
-for (const control of [kind, sourceFilter, platformFilter, sort, stock]) control.addEventListener('change', reset);
+for (const control of [kind, sourceFilter, platformFilter, apiView, sort, stock]) control.addEventListener('change', reset);
 document.querySelector('.quick').addEventListener('click', event => {
   if (event.target.tagName !== 'BUTTON') return;
   query.value = event.target.textContent;
