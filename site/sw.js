@@ -1,6 +1,6 @@
-const cacheName = 'price-desk-v11';
-const shell = ['./', './index.html', './style.css?v=10', './app.js?v=11', './manifest.webmanifest', './icon-192.png', './icon-512.png', './catalog.json',
-  './guide.js?v=5', './plans.js?v=11',
+const cacheName = 'price-desk-v12';
+const shell = ['./', './index.html', './style.css?v=10', './app.js?v=12', './manifest.webmanifest', './icon-192.png', './icon-512.png', './catalog.json',
+  './guide.js?v=12', './plans.js?v=12',
   './assets/claude.png',
   './assets/codex.png',
   './assets/cursor.png',

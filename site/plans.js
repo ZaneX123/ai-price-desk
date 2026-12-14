@@ -32,7 +32,7 @@ const plans = {
   }
 };
 // 体验入口使用同一份会员信息，日期与预算不复制。
-plans.plusTry = {...plans.plus, label:'低价 Plus 体验号', advice:'按价格看写有 Plus 的账号。是否开通、是不是独享和售后都要向卖家确认。'};
+plans.plusTry = {...plans.plus, label:'低价 Plus 体验号', advice:'按价格看 Plus 账号。仅店铺链接要进店找原商品，能否使用和独享需问卖家。'};
 plans.googleTry = {...plans.google, label:'低价谷歌体验号', advice:'这是另一个账号，适合体验。你自己的谷歌会员和云盘不会因此续期。'};
 const renewalKeys = ['google','plus'];
 function validDate(value) {
@@ -68,12 +68,12 @@ window.addEventListener('hashchange',() => {
 function matchPlan(item,key) {
   if (item.section !== 'market' || item.stock === '0' || item.stale || item.risk.level === 3) return false;
   if (key === 'plusTry' || key === 'googleTry') {
-    const title = item.title + ' ' + item.product;
-    const product = key === 'plusTry' ? /chatgpt|openai|gpt/i.test(title) && /plus/i.test(title) && !/gemini|grok|claude/i.test(title) :
-      /gemini|google|谷歌/i.test(title) && /(?:ai\s*)?pro/i.test(title) && !/chatgpt|grok|ultra/i.test(title);
+    const title = item.title;
+    const text = title + ' ' + item.product;
+    const product = key === 'plusTry' ? /chatgpt|openai|gpt|codex/i.test(text) && /plus/i.test(text) && !/gemini|grok|claude/i.test(title) :
+      /gemini|google|谷歌/i.test(text) && /(?:ai\s*)?pro/i.test(text) && !/chatgpt|grok|ultra/i.test(title);
     return product && /成品|独享|账号|账密|现号|成号/i.test(title) &&
-      !/非成品|不是成品|资格|白号|普号|未开通|未激活|需绑卡|自行开通|自己开通|代充|充值|卡密|共享|合租|车位|拼车|家庭|席位|团队|号池|接码服务|中转|反代|镜像|api\b/i.test(title) &&
-      !item.shop_only;
+      !/非\s*成品|不是\s*成品|资格|白号|普号|未开通|未激活|需绑卡|自行开通|自己开通|代充|充值|卡密|共享|合租|车位|拼车|家庭|席位|团队|号池|接码服务|中转|反代|镜像|api\b/i.test(title);
   }
   const title = item.title.replace(/非成品号?|非日抛|不是成品号/g,'');
   const text = item.product + ' ' + title;
@@ -232,7 +232,7 @@ function planView() {
     const trialKey = key + 'Try';
     const trials = all.filter(item => matchPlan(item,trialKey));
     const trialBox = node('div',null,'plan-prices');
-    trialBox.append(node('strong','想花少一点体验？'),node('p','找到 ' + trials.length + ' 条写了付费套餐的账号报价。先问是否已开通、能否马上用、是不是独享、承诺保几天和能否退款。'));
+    trialBox.append(node('strong','想花少一点体验？'),node('p','找到 ' + trials.length + ' 条候选，包含只有店铺入口的报价。先问是否已开通、能否马上用、是不是独享、承诺保几天和能否退款。'));
     if (trials.length) trialBox.append(button('看低价体验号',() => {
       choosePage('shop');
       filters = {...filterDefaults,plan:trialKey};
