@@ -347,8 +347,9 @@ function fold(title,text) {
 }
 function merchantQuestion(item) {
   const extra = matchPlan(item,'google') ? '已有老账号和过往学生订阅，到期后能续在原账号上吗？需要改区或加入家庭组吗？' :
-    matchPlan(item,'plus') ? '原始邮箱和手机号由谁控制？还有多少用量？如果收不到二次验证码怎么处理？' : '';
-  return '想确认「' + item.title.slice(0,85) + '」这款，' + extra + '标价 ' + money(item.price,item.currency) +
+    matchPlan(item,'googleTry') ? '这是已开通的独享账号吗？支持 Gemini Pro 吗？' :
+    (matchPlan(item,'plus') || matchPlan(item,'plusTry')) ? '原始邮箱和手机号由谁控制？还有多少用量？如果收不到二次验证码怎么处理？' : '';
+  return '想确认「' + item.title.slice(0,85) + '」这款，' + extra + '能马上登录并使用付费功能吗？承诺独享到哪天？中途失效是换号还是退款？还剩多少用量，支持我用的客户端吗？标价 ' + money(item.price,item.currency) +
     ' 是一份的全部费用吗？用自己的账号还是卖家提供的？支持哪些地区和设备？从什么时候算、能用多久？' +
     (/codex|cursor|编程/i.test(item.search) ? '支持客户端登录吗？还剩多少当期用量？' : '') +
     '需要我提供什么？我不会提供密码、验证码或登录文件。如果不能激活或中途失效，多久内能退款？请在订单平台写清楚。';
@@ -599,7 +600,7 @@ function selectedRows() {
   if (market) {
     if (filters.plan) return rows.sort((a,b) => {
       const penalty = item => {
-        if (filters.plan === 'google') return Number(!monthly(item)) * 2 + Number(!item.warranty);
+        if (filters.plan === 'google' || filters.plan === 'googleTry') return Number(!monthly(item)) * 2 + Number(!item.warranty);
         return /首登|小时|日抛|不保|无质保/.test(item.title + item.warranty) ? 2 : Number(!item.warranty);
       };
       return penalty(a) - penalty(b) || a.price - b.price;
@@ -666,7 +667,7 @@ function render() {
     element('applied').textContent = active.length || '';
     element('discover').hidden = Boolean(query.value.trim()) || !market || active.length > 0;
     const description = element('description');
-    description.textContent = market && filters.plan ? plans[filters.plan].advice : sections[section][1];
+    description.textContent = market && filters.plan ? plans[filters.plan].advice + (filters.plan.endsWith('Try') ? ' 仅按商品文字筛选，能否到手即用未经核实。价格和售后以下单页面为准。' : '') : sections[section][1];
     if (market && filters.rotating) description.textContent = '每天从商家目录换一批店来看看。只按公开商品挑选，店铺信誉还要自己核对。';
     if (['official','api'].includes(section) && !yuanRate('USD')) description.textContent = '近期汇率暂时不可用，先看原价。';
     description.hidden = !description.textContent;

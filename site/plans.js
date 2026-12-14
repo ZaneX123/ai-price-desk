@@ -20,17 +20,21 @@ const plans = {
   plus: {
     title:'ChatGPT Plus', label:'卖家收过验证码的账号', brand:'openai',
     question:'已接过验证码，为什么还会丢号？',
-    advice:'不建议再买别人注册的号。卖家收过短信，你下次却可能收不到。先用自己的免费号，忙的时候再买一个月。',
+    advice:'想低价体验 Plus，可以比较已经开通的独享账号。先问清能用多久、用量还剩多少，出问题怎么退。',
     steps:[
       ['已接码能保证什么？','只代表卖家声称完成过一次短信验证。无法证明你控制原邮箱、手机号或找回流程，也不保证剩余用量、会员时长或下次能登录。'],
       ['首登和整月差在哪？','“1 小时内保首登”通常只处理最初登录失败。月卡日期还没到，也可能因账号收回、订阅撤销或服务限制而无法继续使用。没有承诺的天数不要算进预算。'],
       ['已经在用了怎么办？','尽早把自己的课程笔记和代码另存到自己控制的设备。避免存放隐私、密钥和付款信息。遇到异常登录或强制补款，停止使用并从订单平台申请售后。'],
-      ['第一次好用，以后还能买吗？','OpenAI 个人账户条款禁止共享凭据或把账号开放给他人使用。成品号存在找回和停用风险。若每月预算只够一项，先用免费版验证需求，再决定是否用本人账号订阅。']
+      ['第一次好用，以后还能买吗？','OpenAI 个人账户条款禁止共享凭据或把账号开放给他人使用。成品号存在找回和停用风险。如果买来体验，只花自己能接受损失的钱，先确认整个使用期的售后。']
     ],
     links:[['查看官网套餐','https://chatgpt.com/pricing/'],['账号使用规则','https://openai.com/policies/terms-of-use/'],
       ['Plus 费用说明','https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus']]
   }
 };
+// 体验入口使用同一份会员信息，日期与预算不复制。
+plans.plusTry = {...plans.plus, label:'低价 Plus 体验号', advice:'按价格看写有 Plus 的账号。是否开通、是不是独享和售后都要向卖家确认。'};
+plans.googleTry = {...plans.google, label:'低价谷歌体验号', advice:'这是另一个账号，适合体验。你自己的谷歌会员和云盘不会因此续期。'};
+const renewalKeys = ['google','plus'];
 function validDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
     && new Date(value).toISOString().slice(0,10) === value;
@@ -39,7 +43,7 @@ function readPlan() {
   let prefs = {};
   try {prefs = JSON.parse(localStorage.getItem('price-desk-renewal')) || {};} catch {}
   const values = new URLSearchParams(location.hash.slice(1));
-  for (const key of Object.keys(plans)) {
+  for (const key of renewalKeys) {
     if (!validDate(prefs[key])) prefs[key] = validDate(values.get(key)) ? values.get(key) : '';
   }
   if (values.has('plus') || values.has('google')) {
@@ -63,6 +67,14 @@ window.addEventListener('hashchange',() => {
 
 function matchPlan(item,key) {
   if (item.section !== 'market' || item.stock === '0' || item.stale || item.risk.level === 3) return false;
+  if (key === 'plusTry' || key === 'googleTry') {
+    const title = item.title + ' ' + item.product;
+    const product = key === 'plusTry' ? /chatgpt|openai|gpt/i.test(title) && /plus/i.test(title) && !/gemini|grok|claude/i.test(title) :
+      /gemini|google|谷歌/i.test(title) && /(?:ai\s*)?pro/i.test(title) && !/chatgpt|grok|ultra/i.test(title);
+    return product && /成品|独享|账号|账密|现号|成号/i.test(title) &&
+      !/非成品|不是成品|资格|白号|普号|未开通|未激活|需绑卡|自行开通|自己开通|代充|充值|卡密|共享|合租|车位|拼车|家庭|席位|团队|号池|接码服务|中转|反代|镜像|api\b/i.test(title) &&
+      !item.shop_only;
+  }
   const title = item.title.replace(/非成品号?|非日抛|不是成品号/g,'');
   const text = item.product + ' ' + title;
   if (key === 'google') {
@@ -88,7 +100,7 @@ function remaining(value) {
 function editPlan() {
   show('日期和预算');
   const form = node('form',null,'plan-form');
-  for (const key of Object.keys(plans)) {
+  for (const key of renewalKeys) {
     const field = node('label',plans[key].title + ' 到期日');
     const input = node('input');
     input.type = 'date';
@@ -178,7 +190,7 @@ function planView() {
   panel.replaceChildren(top,node('p',hasBudget ? '两项合计每月预算 ¥' + preferences.budget + '。先留钱给常用的一项。' :
     '点「日期和预算」填好到期日。快到期的会排在前面。','caption'));
   if (temporaryStorage) panel.append(node('p','当前浏览器仅能临时保存。','alert'));
-  const keys = Object.keys(plans).sort((a,b) => (preferences[a] || '9999').localeCompare(preferences[b] || '9999'));
+  const keys = [...renewalKeys].sort((a,b) => (preferences[a] || '9999').localeCompare(preferences[b] || '9999'));
   for (const key of keys) {
     const plan = plans[key];
     const card = node('article',null,'panel');
@@ -217,7 +229,19 @@ function planView() {
       chooseSection('market','');
       window.scrollTo(0,0);
     },'primary flex'));
-    card.append(box,actions);
+    const trialKey = key + 'Try';
+    const trials = all.filter(item => matchPlan(item,trialKey));
+    const trialBox = node('div',null,'plan-prices');
+    trialBox.append(node('strong','想花少一点体验？'),node('p','找到 ' + trials.length + ' 条写了付费套餐的账号报价。先问是否已开通、能否马上用、是不是独享、承诺保几天和能否退款。'));
+    if (trials.length) trialBox.append(button('看低价体验号',() => {
+      choosePage('shop');
+      filters = {...filterDefaults,plan:trialKey};
+      chooseSection('market','');
+      sort.value = 'price';
+      reset();
+      window.scrollTo(0,0);
+    },'secondary'));
+    card.append(box,actions,trialBox);
     if (hasBudget) {
       const within = button('只看单份预算内报价',() => {
         choosePage('shop');
@@ -229,5 +253,5 @@ function planView() {
     }
     panel.append(card);
   }
-  panel.append(node('p','根据卖家写的内容挑选。跳过了缺货、旧报价和部分高风险商品。能不能用满一个月，要看卖家具体怎么承诺。','caption'));
+  panel.append(node('p','根据卖家写的内容挑选，未实际登录验货。低价账号能否使用、是否独享、保多久都需询问卖家。','caption'));
 }
