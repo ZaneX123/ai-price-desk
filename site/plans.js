@@ -1,0 +1,191 @@
+'use strict';
+
+// 个人设置只在浏览器保存。首次打开带日期的链接后移除片段。
+const plans = {
+  google: {
+    title:'Google AI Pro', label:'谷歌自有号代充', brand:'gemini',
+    question:'你要保留自己的 Google 账号吗？',
+    advice:'优先查学生续订优惠。等现有权益结束后再比较月卡，别为代充交出账号控制权。',
+    steps:[
+      ['现在先查续费和扣款卡','打开 Google One 核对到期日、下次扣费日和付款方式。若银行卡属于别人，先确认持卡人授权。未获同意就不要继续扣款，在原订阅渠道关闭自动续费，保存确认页面。'],
+      ['找不到二步验证怎么办？','先保留已登录的设备。进入 Google 账号的安全设置，核对恢复手机号、邮箱和两步验证。登录时可选“尝试其他方式”，查看手机提示、通行密钥或备用码。恢复手机号未必能充当第二步。恢复后再配置备用验证方式，自己保管备用码。'],
+      ['到期前再查学生价','学生优惠可能需要重新验证，旧试用结束后是否有折扣以账号显示为准。提前切到付费方案可能立即结束原试用。也要检查云端硬盘和相册已用容量，避免到期后空间不够。'],
+      ['代充要问什么？','确认支持已有订阅的老账号，能否续在本人账号、是否要求改地区或入家庭组。问清被撤销如何退款。只要卖家索要登录信息或远程控制，就停止操作。']
+    ],
+    links:[['查学生资格','https://one.google.com/ai-student'],['查订阅','https://one.google.com/settings'],
+      ['安全设置','https://myaccount.google.com/security'],['恢复账号','https://accounts.google.com/signin/recovery'],
+      ['学生优惠说明','https://support.google.com/googleone/answer/17422238?hl=zh-CN'],
+      ['取消续费说明','https://support.google.com/googleone/answer/9056360?hl=zh-CN']]
+  },
+  plus: {
+    title:'ChatGPT Plus', label:'已接码成品号', brand:'openai',
+    question:'已接过验证码，为什么还会丢号？',
+    advice:'建议用自己注册的账号。预算紧先用免费版，集中学习或写代码需要时再按月订阅。',
+    steps:[
+      ['已接码能保证什么？','只代表卖家声称完成过一次短信验证。无法证明你控制原邮箱、手机号或找回流程，也不保证剩余用量、会员时长或下次能登录。'],
+      ['首登和整月差在哪？','“1 小时内保首登”通常只处理最初登录失败。月卡日期还没到，也可能因账号收回、订阅撤销或服务限制而无法继续使用。没有承诺的天数不要算进预算。'],
+      ['已经在用了怎么办？','尽早把自己的课程笔记和代码另存到自己控制的设备。避免存放隐私、密钥和付款信息。遇到异常登录或强制补款，停止使用并从订单平台申请售后。'],
+      ['第一次好用，以后还能买吗？','OpenAI 个人账户条款禁止共享凭据或把账号开放给他人使用。成品号存在找回和停用风险。若每月预算只够一项，先用免费版验证需求，再决定是否用本人账号订阅。']
+    ],
+    links:[['查看官网套餐','https://chatgpt.com/pricing/'],['账号使用规则','https://openai.com/policies/terms-of-use/'],
+      ['Plus 费用说明','https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus']]
+  }
+};
+function readPlan() {
+  let prefs = {};
+  try {prefs = JSON.parse(localStorage.getItem('price-desk-renewal')) || {};} catch {}
+  const values = new URLSearchParams(location.hash.slice(1));
+  const valid = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
+    && new Date(value).toISOString().slice(0,10) === value;
+  for (const key of Object.keys(plans)) {
+    if (!valid(prefs[key])) prefs[key] = valid(values.get(key)) ? values.get(key) : '';
+  }
+  if (values.has('plus') || values.has('google')) {
+    history.replaceState(null,'',location.pathname + location.search);
+    storePlan(prefs);
+  }
+  return prefs;
+}
+function storePlan(settings) {
+  try {localStorage.setItem('price-desk-renewal',JSON.stringify(settings));}
+  catch {temporaryStorage = true;}
+}
+const importingDates = /(?:#|&)(?:google|plus)=/.test(location.hash);
+const preferences = readPlan();
+window.addEventListener('hashchange',() => {
+  if (/(?:#|&)(?:google|plus)=/.test(location.hash)) {
+    Object.assign(preferences,readPlan());
+    choosePage('renew');
+  }
+});
+
+function matchPlan(item,key) {
+  if (item.section !== 'market' || item.stock === '0' || item.stale || item.risk.level === 3) return false;
+  const title = item.title.replace(/非成品号?|非日抛|不是成品号/g,'');
+  const text = item.product + ' ' + title;
+  if (key === 'google') {
+    return /(?:gemini|google|谷歌)\s*(?:AI\s*)?pro/i.test(text) &&
+      /代充|直充|官充|充值|自充|代开|直冲/i.test(title) &&
+      !/成品|独享号|母号|席位|家庭|车位|拼车|合租|共享|试用|拉新|新户|首充|资格|学生|白号|普号|接码|送号|换号|账号密码|ultra/i.test(text);
+  }
+  return /plus/i.test(text) && /chatgpt|gpt|openai|^plus\b|codex/i.test(text) &&
+    /已(?:经)?(?:接(?:码|马|🐴|🐎|ma)|绑(?:定)?手机)/i.test(title) &&
+    !/部分已接|随机已接|未接|未绑|资格|代充|充值|卡密|共享|合租|车位|试用|gemini|grok|无账密|反代|仅授权|纯授权|号池|team|单次接码|实体卡|全平台接码|接码服务/i.test(text) &&
+    /成品|独享|账号|账密|现号|成号|邮箱/i.test(text);
+}
+function monthly(item) {
+  return /月卡|(?:^|[^\d])(?:1个?月|一个月|30天|30日)(?:会员|套餐|时长|订阅)/.test(item.title + ' ' + item.term)
+    && !/年卡|季卡|半年|[2-9]个月|首月|[2-9]张/.test(item.title);
+}
+function remaining(value) {
+  if (!value) return '点这里设置到期日';
+  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0,10);
+  const days = Math.round((Date.parse(value) - Date.parse(today))/86400000);
+  return value + (days === 0 ? ' · 今天到期' : days < 0 ? ' · 已过期，请核对' : ' · 还剩 ' + days + ' 天');
+}
+function editPlan() {
+  show('日期和预算');
+  const form = node('form',null,'plan-form');
+  for (const key of Object.keys(plans)) {
+    const field = node('label',plans[key].title + ' 到期日');
+    const input = node('input');
+    input.type = 'date';
+    input.name = key;
+    input.value = preferences[key] || '';
+    field.append(input);
+    form.append(field);
+  }
+  const budget = node('label','每月两项合计预算（元）');
+  const amount = node('input');
+  amount.name = 'budget';
+  amount.type = 'number';
+  amount.min = '0';
+  amount.step = '0.01';
+  amount.placeholder = '选填，按可支配金额设置';
+  amount.value = preferences.budget ?? '';
+  budget.append(amount);
+  form.append(budget,node('p','只保存在当前浏览器。主屏幕应用与 Safari 的数据可能分开，清除网站数据会移除设置。','caption'));
+  const save = node('button','保存在本机','primary');
+  save.type = 'submit';
+  form.append(save);
+  form.onsubmit = event => {
+    event.preventDefault();
+    Object.assign(preferences,Object.fromEntries(new FormData(form)));
+    storePlan(preferences);
+    sheet.close();
+    render();
+  };
+  body.append(form);
+}
+function planDetail(key) {
+  const plan = plans[key];
+  show(plan.title);
+  body.append(node('h3',plan.question),node('p',plan.advice,'alert'));
+  for (const [label,text] of plan.steps) {
+    body.append(node('h3',label),node('p',text));
+  }
+  const links = node('div',null,'plan-links');
+  for (const [label,url] of plan.links) links.append(safeLink(url,label+' ↗'));
+  body.append(links);
+}
+function planView() {
+  const panel = element('renew');
+  const top = node('div',null,'row');
+  top.append(node('h1','下次续费','flex'),button('日期和预算',editPlan,'secondary','sliders-horizontal'));
+  const hasBudget = preferences.budget !== '' && preferences.budget != null;
+  panel.replaceChildren(top,node('p',hasBudget ? '两项合计每月预算 ¥' + preferences.budget + '。先留钱给常用的一项。' :
+    '先看现有权益，再决定这个月要不要花钱。','caption'));
+  if (temporaryStorage) panel.append(node('p','当前浏览器仅能临时保存。','alert'));
+  const keys = Object.keys(plans).sort((a,b) => (preferences[a] || '9999').localeCompare(preferences[b] || '9999'));
+  for (const key of keys) {
+    const plan = plans[key];
+    const card = node('article',null,'panel');
+    const intro = node('div',null,'row');
+    const label = node('div',null,'flex');
+    label.append(node('h2',plan.title),button(remaining(preferences[key]),editPlan,'deadline'));
+    intro.append(logo(brands.find(brand => brand[1] === plan.brand)),label);
+    card.append(intro,node('p',plan.advice,'plan-advice'));
+    if (!catalog) {
+      card.append(button('怎么买更合适',() => planDetail(key),'secondary'));
+      panel.append(card);
+      continue;
+    }
+    const matches = all.filter(item => matchPlan(item,key));
+    const group = key === 'google' ? matches.filter(monthly) : matches;
+    const prices = group.map(item => item.price).sort((a,b) => a-b);
+    const box = node('div',null,'plan-prices');
+    box.append(node('strong',plan.label + ' · ' + matches.length + ' 条'));
+    if (prices.length) {
+      const middle = (prices[Math.floor((prices.length-1)/2)] + prices[Math.floor(prices.length/2)])/2;
+      const scope = key === 'google' ? '其中标有月卡的 ' + group.length + ' 条' : '单个账号，时长各异';
+      box.append(node('p',scope + '，中间价 ' + money(Math.round((middle + Number.EPSILON) * 100) / 100,'CNY') + '。'));
+      if (key === 'plus') {
+        const short = matches.filter(item => /首登|小时|日抛|不保|无质保/.test(item.title + item.warranty));
+        box.append(node('p',short.length + ' 条提及首登、小时级或有限售后，先看细则。'));
+      }
+      if (hasBudget) box.append(node('p','单份标价不超过整月预算的有 ' + prices.filter(price => price <= Number(preferences.budget)).length + ' 条。'));
+    }
+    box.append(node('p',key === 'google' ? '已排除明确标注的成品号、共享和试用。需再确认能续老账号。' :
+      '只取标题声称已接码的账号，手机归属未经核实。标价按份计算，无法保证用满一个月。','caption'));
+    const actions = node('div',null,'row');
+    actions.append(button('怎么买更合适',() => planDetail(key),'secondary flex'),button('查看报价',() => {
+      sheet.close();
+      choosePage('shop');
+      filters = {...filterDefaults,plan:key};
+      chooseSection('market','');
+      window.scrollTo(0,0);
+    },'primary flex'));
+    card.append(box,actions);
+    if (hasBudget) {
+      const within = button('只看单份预算内报价',() => {
+        choosePage('shop');
+        filters = {...filterDefaults,plan:key,max:preferences.budget};
+        chooseSection('market','');
+        window.scrollTo(0,0);
+      },'deadline');
+      card.append(within);
+    }
+    panel.append(card);
+  }
+  panel.append(node('p','按商品文字筛选，已排除缺货、过旧及部分敏感报价。中间价取排序后的中位数，未核实承诺和成交情况。','caption'));
+}

@@ -1,5 +1,6 @@
 """从公开页面收集价格快照，按来源保留最近成功结果。"""
 import argparse
+import time
 import concurrent.futures
 import html
 import json
@@ -23,6 +24,7 @@ SOURCES = {
     'apiPrice': ('AI API Price', 'https://aiapiprice.com/api/index.json'),
     'pick': ('PickAIPlan', 'https://pickaiplan.com/sitemap.xml'),
     'smallMarkets': ('OpenPrice 商家名录', 'https://openprice.club/shops'),
+    'regions': ('AI价网（aiprice.club）', 'https://raw.githubusercontent.com/AIprice-club/aiprice/main/data/official-price.json'),
     'relay': ('AI API Price 中转站', 'https://aiapiprice.com/api/relays.json'),
     'open': ('OpenPrice', 'https://www.openprice.cc/card-products'),
     'official': ('官方价索引 · aiprice', 'https://aiprice.io/official/'),
@@ -323,16 +325,27 @@ def pick_plan(page, url, policy):
 
 def small_market_shops(page, url, policy):
     mapped_shops = {}
+    groups = {}
     for row in parts(page, 'tr'):
         cells = parts(row, 'td')
         links = tags(row)
         if not cells or not links:
             continue
         href = links[0].get('href', '')
-        if re.fullmatch(r'/shops/(?:kmdian|dzxp)-[a-z0-9-]+', href):
-            mapped_shops[urllib.parse.urljoin(url, href)] = clean(cells[0])
+        if len(cells) < 3 or not re.fullmatch(r'/shops/[a-z0-9-]+', href):
+            continue
+        count = number(clean(cells[2]))
+        platform = clean(cells[1])
+        if count and platform in ('链动小铺', '16688', '云猫寄售', '自建站', '卡密小店', '电子小铺'):
+            groups.setdefault(platform, []).append((count, href, clean(cells[0])))
+
+    # 各平台抽取部分在售商品较多的商店，每次只读其公开首页。
+    for shops in groups.values():
+        for _, href, seller in sorted(shops, reverse=True)[:12]:
+            mapped_shops[urllib.parse.urljoin(url, href)] = seller
 
     def parse(body, detail):
+        time.sleep(1)
         data = []
         for row in parts(body, 'tr'):
             cells = parts(row, 'td')
@@ -341,14 +354,14 @@ def small_market_shops(page, url, policy):
             if len(cells) != 5 or not target:
                 continue
             host = urllib.parse.urlsplit(target).hostname or ''
-            if not re.fullmatch(r'(?:www\.)?(?:kmdian\.com|dzxp\.me)', host):
+            if not host or '.' not in host or not target.startswith('https://'):
                 continue
             label = re.search(r'<a\b[^>]*class="product-link"[^>]*>(.*?)</a>', cells[0], re.S)
             price = re.fullmatch(r'CNY\s*([\d,.]+)', clean(cells[1]))
             if not label or not price:
                 continue
             title = clean(label[1])
-            if not re.search(r'GPT|Codex|Claude|Gemini|Grok|Cursor|Muse|Trae|AI|谷歌云|千问|Kimi|即梦|Suno|DeepSeek|令牌|Token', title, re.I):
+            if not re.search(r'GPT|Codex|Claude|Gemini|Grok|Cursor|Muse|Trae|AI|谷歌云|千问|Kimi|即梦|Suno|DeepSeek|令牌|Token|可灵|Kling|海螺|剪映|Sora|Veo|Runway|Midjourney|豆包|智谱|Kiro|Qoder|Perplexity|反重力|Antigravity|NotebookLM|Lovable|Windsurf|Copilot|Canva|Figma|Notion|Capcut|Minimax|Qwen|ElevenLabs|HeyGen|Flow|Nano Banana', title, re.I):
                 continue
             inventory = clean(cells[2])
             stock = inventory if inventory.isdigit() else '0' if '缺货' in inventory else None
@@ -357,6 +370,18 @@ def small_market_shops(page, url, policy):
         return data
 
     return public_children(mapped_shops, policy, parse, workers=2)
+
+
+def regional_prices(page, url, policy):
+    data = []
+    for plan in json.loads(page)['items']:
+        price = number(plan.get('cheapest_cny'))
+        if not price or not plan.get('cheapest_region') or not plan['url'].startswith('https://aiprice.club/official-price/'):
+            continue
+        data.append(dict(product=plan['plan'], title=plan['cheapest_region'], seller='地区参考',
+                         price=price, currency='CNY', kind='地区参考', url=plan['url'],
+                         evidence='https://aiprice.club/', seen=plan['date'], us=plan.get('us_price')))
+    return data
 
 
 def api_relays(page, url, policy):
@@ -442,7 +467,7 @@ def collect(source, old):
             raise ValueError('robots.txt 限制')
         adapter = {'radar': aiprice, 'good': good, 'open': openprice, 'official': official, 'api': api,
                    'fee': fee_radar, 'china': china_prices, 'apiPrice': api_price, 'pick': pick_plan,
-                   'smallMarkets': small_market_shops, 'relay': api_relays}[source]
+                   'smallMarkets': small_market_shops, 'regions': regional_prices, 'relay': api_relays}[source]
         items = [item for item in adapter(get(url), url, policy) if item]
         prior_count = len(old.get('items', []))
         if not items or len(items) < prior_count * 0.45:

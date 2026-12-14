@@ -23,6 +23,8 @@ python -m http.server 8765 --bind 127.0.0.1 --directory site
 - 模型 API 来自 [OpenRouter 定价目录](https://openrouter.ai/docs/api/api-reference/models/get-models)，显示每百万文本 Token 的输入、输出价。范围由公开目录决定。另列 [AI API Price 中转站](https://aiapiprice.com/api-transit) 的公开充值比与模型族倍率。
 - 数据页同时列采集时间和源站标注时间。商家真实成交价、实际库存及商品交付由商家核实。
 
+「下次续费」按原始标题筛选 Google AI Pro 代充和 ChatGPT Plus 已接码成品号。报价只代表商家描述。日期、预算、对比和收藏保存在当前浏览器。避坑指南与提示使用本地文字规则，无法验证店铺信用。商家名录按平台抽取公开店铺首页。地区参考来自 [AI价网（aiprice.club）](https://aiprice.club/) 的 [公开价格数据](https://github.com/AIprice-club/aiprice)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用其地区折算价格。
+
 ## 托管和安装
 
 仓库附带 GitHub Pages Actions 配置。启用 Pages 时选择 GitHub Actions。工作流从已部署的网站取最近快照作为更新基线，每三小时运行，并每周在仓库保存一次新快照。具体触发时间受 GitHub 调度影响。GitHub Free 的 Pages 需公开仓库。

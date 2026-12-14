@@ -1,5 +1,26 @@
-const cacheName = 'price-desk-v2';
-const shell = ['./', './index.html', './style.css', './app.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './catalog.json'];
+const cacheName = 'price-desk-v4';
+const shell = ['./', './index.html', './style.css', './app.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './catalog.json',
+  './guide.js', './plans.js',
+  './assets/claude.png',
+  './assets/codex.png',
+  './assets/cursor.png',
+  './assets/deepseek.png',
+  './assets/doubao.png',
+  './assets/gemini.png',
+  './assets/google.png',
+  './assets/grok.png',
+  './assets/icons.svg',
+  './assets/kimi.png',
+  './assets/kiro.png',
+  './assets/kling.png',
+  './assets/midjourney.png',
+  './assets/muse.png',
+  './assets/notion.png',
+  './assets/openai.png',
+  './assets/perplexity.png',
+  './assets/qwen.png',
+  './assets/suno.png',
+  './assets/trae.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(shell)));
   self.skipWaiting();

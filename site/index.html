@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#eeebfc">
+  <meta name="theme-color" content="#f7f7fc">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="robots" content="noindex,nofollow">
   <title>价签 · AI 商品比价</title>
@@ -11,62 +11,62 @@
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" href="./icon-192.png">
   <link rel="stylesheet" href="./style.css">
+  <script defer src="./guide.js"></script>
   <script defer src="./app.js"></script>
+  <script defer src="./plans.js"></script>
 </head>
 <body>
-  <header class="masthead">
-    <div class="shell">
-      <div class="top"><span class="brand"><span class="mark" aria-hidden="true">¥</span>价签</span><button id="sources" class="source-button" type="button">数据来源</button></div>
-      <h1>AI 商品比价</h1>
-      <p>集中查商家报价、官方订阅和模型 API 单价。</p>
-      <form id="search-form" role="search">
-        <label class="sr" for="search">搜索商品、商家或平台</label>
-        <input id="search" type="search" placeholder="搜索商品、商家或平台" autocomplete="off" spellcheck="false">
-        <button type="submit" aria-label="搜索">搜索</button>
-      </form>
-      <div class="quick" aria-label="常用搜索">
-        <button type="button">Codex</button><button type="button">ChatGPT</button><button type="button">Claude</button><button type="button">Gemini</button>
-      </div>
-    </div>
+  <header class="shell top">
+    <button id="home" aria-label="回到商店"><img alt="" width="35" height="35" src="./icon-192.png">价签</button>
+    <button id="sources"><span class="dot"></span><span id="updated">数据来源</span><i data-icon="info"></i></button>
   </header>
   <main class="shell">
-    <nav id="tabs" aria-label="报价类别">
-      <button type="button" data-tab="market" aria-pressed="true">商家报价</button>
-      <button type="button" data-tab="official" aria-pressed="false">官方订阅</button>
-      <button type="button" data-tab="api" aria-pressed="false">模型 API</button>
-      <button type="button" data-tab="open" aria-pressed="false">平台行情</button>
-    </nav>
-    <section aria-labelledby="list-title">
-      <div class="section-head">
-        <div><h2 id="list-title">商家报价</h2><p id="result-count" role="status">正在加载报价…</p></div>
-        <label class="sr" for="sort">排序</label>
-        <select id="sort"><option value="match">按商品</option><option value="price">价格从低到高</option><option value="high">价格从高到低</option></select>
+    <section id="shop">
+      <form id="search-form" role="search">
+        <i data-icon="search"></i>
+        <input id="search" type="search" aria-label="搜索商品、店铺或平台" placeholder="搜商品、店铺或平台" autocomplete="off" enterkeyhint="search">
+        <button type="submit" class="primary">搜索</button>
+      </form>
+      <div id="discover">
+        <button id="starter">
+          <span><strong>第一次买，怎么选？</strong><small>看懂交付方式，避开低价陷阱</small><b>逛前先看 <i data-icon="arrow-right"></i></b></span>
+          <span class="illustration" aria-hidden="true"><i data-icon="shield-check"></i><i data-icon="sparkles"></i><i data-icon="tags"></i></span>
+        </button>
+        <div id="brands" aria-label="热门商品"></div>
       </div>
-      <p id="description" class="description"></p>
-      <div id="filters" class="filters">
-        <label class="sr" for="kind">交付方式</label>
-        <select id="kind"><option value="">全部交付方式</option></select>
-        <label class="sr" for="market-source">报价来源</label>
-        <select id="market-source"><option value="">全部报价来源</option></select>
-        <label class="sr" for="platform">交易平台</label>
-        <select id="platform"><option value="">全部交易平台</option></select>
-        <label class="availability"><input type="checkbox" id="available" checked>隐藏缺货</label>
+      <nav id="tabs" aria-label="商品类型">
+        <button data-tab="market" aria-pressed="true">商家报价</button>
+        <button data-tab="official">官网订阅</button>
+        <button data-tab="api">开发用量</button>
+        <button data-tab="open">价格行情</button>
+      </nav>
+      <div class="toolbar">
+        <span id="result-count" role="status">正在加载…</span>
+        <select id="sort" aria-label="排序"><option value="match">综合排序</option><option value="price">价格升序</option><option value="high">价格降序</option></select>
+        <button id="filters"><i data-icon="sliders-horizontal"></i>筛选<span id="applied"></span></button>
       </div>
-      <div id="api-filters" class="filters" hidden>
-        <label class="sr" for="api-view">API 报价类型</label>
-        <select id="api-view"><option value="api">模型输入／输出单价</option><option value="relay">中转站充值与公布倍率</option></select>
-      </div>
-      <p id="notice" class="notice" hidden></p>
-      <div id="results"></div>
-      <button id="more" class="more" type="button" hidden>加载更多</button>
+      <div id="switches"></div>
+      <div id="active"></div>
+      <p id="description" hidden></p>
     </section>
+    <section id="collection" hidden></section>
+    <div id="notice" hidden></div>
+    <div id="results"></div>
+    <button id="more" hidden>加载更多 <i data-icon="chevron-down"></i></button>
+    <section id="renew" hidden></section>
+    <section id="guide" hidden></section>
   </main>
-  <dialog id="source-dialog">
-    <form method="dialog"><button class="close" aria-label="关闭">关闭</button></form>
-    <h2>数据来源</h2>
-    <p>覆盖公开报价。部分来源只提供店铺入口，价格和库存请到商家页面核对。</p>
-    <div id="source-list"></div>
+  <nav id="dock" aria-label="主导航">
+    <button data-page="shop" aria-pressed="true"><i data-icon="store"></i>逛商店</button>
+    <button data-page="renew"><i data-icon="rotate-ccw"></i>下次续费</button>
+    <button data-page="compare"><i data-icon="scale"></i>比一比<span id="compare-count" hidden></span></button>
+    <button data-page="saved"><i data-icon="heart"></i>收藏</button>
+    <button data-page="guide"><i data-icon="book-open"></i>避坑指南</button>
+  </nav>
+  <dialog id="sheet" aria-labelledby="sheet-title">
+    <header><h2 id="sheet-title"></h2><button id="close" aria-label="关闭"><i data-icon="x"></i></button></header>
+    <div id="sheet-body"></div>
   </dialog>
-  <footer class="shell"><span>价签</span><span id="updated"></span></footer>
+  <div id="toast" role="status" hidden></div>
 </body>
 </html>
