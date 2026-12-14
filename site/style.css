@@ -202,13 +202,14 @@ dialog header{display:flex;justify-content:space-between;align-items:center;padd
 /* 页面滚动位置贴近右边缘，保留足够的触摸范围。 */
 html{scrollbar-width:none}
 html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0}
-#scroll-control{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:2;display:flex;flex-direction:column;align-items:center;width:32px;color:#6252a9;opacity:.45;transition:opacity .25s}
-#scroll-control.active,#scroll-control:focus-within{opacity:.95}
-#scroll-percent{font-size:10px;font-weight:650;background:#f7f7fccc;border-radius:8px;line-height:18px}
-#scroll-slider{writing-mode:vertical-lr;direction:ltr;appearance:none;-webkit-appearance:none;width:30px;height:clamp(180px,42vh,350px);margin:0;background:transparent;touch-action:none;cursor:pointer}
-#scroll-slider::-webkit-slider-runnable-track{width:3px;height:100%;border-radius:4px;background:#b9afd9}
+#scroll-control{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:2;display:flex;flex-direction:column;align-items:center;width:22px;color:#6252a9;opacity:.16;transition:opacity .3s}
+#scroll-control.active,#scroll-control:has(:focus-visible){opacity:.95}
+#scroll-percent{font-size:10px;font-weight:650;line-height:20px;opacity:0;transition:opacity .2s}
+#scroll-slider{writing-mode:vertical-lr;direction:ltr;appearance:none;-webkit-appearance:none;width:22px;height:clamp(180px,38vh,320px);margin:0;background:transparent;touch-action:none;cursor:pointer}
+#scroll-slider::-webkit-slider-runnable-track{width:3px;height:100%;border-radius:4px;background:#c9c2df}
 #scroll-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:8px;height:8px;border-radius:50%;background:#6856bd;box-shadow:0 0 0 2px #ffffffcc;margin-left:-2.5px}
-#scroll-slider::-moz-range-track{width:3px;border-radius:4px;background:#b9afd9}
+#scroll-slider::-moz-range-track{width:3px;border-radius:4px;background:#c9c2df}
 #scroll-slider::-moz-range-thumb{width:8px;height:8px;border:0;border-radius:50%;background:#6856bd}
-#scroll-top{width:30px;min-height:32px;font-size:19px;color:#6252a9;background:#f7f7fccc;border-radius:50%}
+#scroll-top{width:22px;min-height:30px;font-size:17px;color:#6252a9;border-radius:50%;opacity:0;transition:opacity .2s}
+#scroll-control.active #scroll-percent,#scroll-control.active #scroll-top,#scroll-control:has(:focus-visible) #scroll-percent,#scroll-control:has(:focus-visible) #scroll-top{opacity:1}
 body:has(dialog[open]) #scroll-control{visibility:hidden}
