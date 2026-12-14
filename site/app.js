@@ -2,7 +2,7 @@
 
 const element = id => document.getElementById(id);
 const tabs = {
-  market: ['商家报价', '价格为单份挂牌价。有效期、质保和交付条件见原商品。', ['radar', 'good']],
+  market: ['商家报价', '价格为单份挂牌价。有效期、质保和交付条件见原商品。', ['radar', 'good', 'fee', 'china', 'apiPrice', 'pick']],
   official: ['官方订阅', '按原币和账期显示，地区、税费及优惠以官网为准。', ['official']],
   api: ['模型 API', 'OpenRouter 每百万文本 Token 报价，其他用量按源站规则计费。', ['api']],
   open: ['平台行情', 'OpenPrice 公开分类页的在售起价及渠道数。', ['open']],
@@ -14,11 +14,13 @@ const stamp = new Intl.DateTimeFormat('zh-CN', {
 const query = element('search');
 const kind = element('kind');
 const sourceFilter = element('market-source');
+const platformFilter = element('platform');
+const marketplaceLabels = ['16688 卡网', '链动小铺', '云猫寄售', '卡密小店', '电子小铺', '独立商家'];
 const sort = element('sort');
 const stock = element('available');
 const results = element('results');
 const dialog = element('source-dialog');
-const marketGroups = ['代充／兑换', '账号／数字服务', '共享／席位', '试用／资格', '其他交付'];
+const marketGroups = ['代充／兑换', '账号／数字服务', '共享／席位', '试用／资格', 'API／授权', '其他交付'];
 const itemLimit = 30;
 const commonProducts = [/codex/i, /chatgpt plus|gpt plus|^plus/i, /claude pro/i, /gemini pro/i];
 
@@ -56,10 +58,20 @@ function time(value) {
 function money(value, currency) {
   return ({USD: 'US$', CNY: '¥', SGD: 'S$'}[currency] ?? currency + ' ') + value.toLocaleString('zh-CN', {maximumFractionDigits: 8});
 }
+function marketplace(value) {
+  const host = new URL(value).hostname.replace(/^www\./, '');
+  if (/^16688\.(?:com\.cn|store|cc)$/.test(host)) return marketplaceLabels[0];
+  if (/(?:^|\.)(?:wzyp|ldxp)\.cn$/.test(host)) return marketplaceLabels[1];
+  if (/(?:^|\.)catfk\.com$/.test(host)) return marketplaceLabels[2];
+  if (/(?:^|\.)kmdian\.com$/.test(host)) return marketplaceLabels[3];
+  if (/(?:^|\.)dzxp\.me$/.test(host)) return marketplaceLabels[4];
+  return marketplaceLabels[5];
+}
 function canonicalUrl(value) {
   try {
     const url = new URL(value);
-    const host = url.hostname.replace(/^www\./, '').replace(/^16688\.(com\.cn|store)$/, '16688');
+    const host = url.hostname.replace(/^www\./, '').replace(/^16688\.(com\.cn|store|cc)$/, '16688')
+      .replace(/^(?:pay\.)?(?:ldxp|wzyp)\.cn$/, 'wzyp.cn');
     for (const key of Array.from(url.searchParams.keys())) {
       if (/^(utm_|ref$|aff$)/i.test(key)) url.searchParams.delete(key);
     }
@@ -70,7 +82,7 @@ function canonicalUrl(value) {
   }
 }
 function outdated(source) {
-  return source.state !== 'ok' || Date.now() - new Date(source.checked).getTime() > 9 * 3600000;
+  return !source.checked || source.state !== 'ok' || Date.now() - new Date(source.checked).getTime() > 9 * 3600000;
 }
 function getRows(keys) {
   const rows = new Map();
@@ -78,12 +90,16 @@ function getRows(keys) {
     const source = catalog.sources[key];
     if (!source || (sourceFilter.value && currentTab === 'market' && key !== sourceFilter.value)) continue;
     for (const item of source.items) {
-      const id = currentTab === 'market' ? canonicalUrl(item.url) : item.product + '|' + item.url;
+      const urlKey = canonicalUrl(item.url);
+      const id = currentTab === 'market' ? urlKey + (item.shop_only ? '|' + item.title : '') : item.product + '|' + item.url;
+      const platform = currentTab === 'market' ? marketplace(item.url) : '';
+      if (platform && platformFilter.value && platform !== platformFilter.value) continue;
       const old = rows.get(id);
-      if (old && ((!old.stale && outdated(source)) ||
-          (old.stale === outdated(source) && old.checked > source.checked) ||
-          (old.stale === outdated(source) && old.source === key && old.title.length >= item.title.length))) continue;
-      rows.set(id, {...item, source: key, checked: source.checked, label: source.label, stale: outdated(source)});
+      const stale = outdated(source) || Boolean(item.expired);
+      if (old && ((!old.stale && stale) ||
+          (old.stale === stale && old.checked > source.checked) ||
+          (old.stale === stale && old.source === key && old.title.length >= item.title.length))) continue;
+      rows.set(id, {...item, source: key, checked: source.checked, label: source.label, platform, stale});
     }
   }
   return [...rows.values()];
@@ -93,6 +109,7 @@ function card(item) {
   const meta = node('div', null, 'meta');
   meta.append(node('span', item.kind, 'pill'));
   if (item.seller) meta.append(node('span', item.seller));
+  if (item.platform) meta.append(node('span', item.platform, 'platform-label'));
   if (item.stale) meta.append(node('span', '旧快照'));
   wrap.append(meta, node('h3', item.product));
   if (item.title !== item.product) wrap.append(node('p', item.title, 'title'));
@@ -103,15 +120,16 @@ function card(item) {
   const extras = [];
   if (currentTab === 'market') {
     extras.push(item.stock === '0' ? '缺货' : item.stock ? '库存 ' + item.stock : '库存数量未公开');
+    if (item.term) extras.push(item.term);
     if (item.warranty) extras.push(item.warranty);
   }
   if (item.count) extras.push('来源标注 ' + item.count + ' 个在售渠道');
-  if (item.seen) extras.push('来源标注 ' + item.seen);
+  if (item.seen) extras.push('来源标注 ' + (/^\d{4}-\d{2}-\d{2}T/.test(item.seen) ? time(item.seen) : item.seen));
   extras.push('采集 ' + time(item.checked));
   wrap.append(node('p', extras.join(' · '), 'evidence'));
   const links = node('div', null, 'card-actions');
   const name = {market:'打开商家商品', official:'查看官方定价', api:'查看模型', open:'查看分类报价'};
-  links.append(safeLink(item.evidence, item.label + ' ↗'), safeLink(item.url, name[currentTab] + ' ↗', 'primary'));
+  links.append(safeLink(item.evidence, item.label + ' ↗'), safeLink(item.url, (item.shop_only ? '到店查商品' : name[currentTab]) + ' ↗', 'primary'));
   wrap.append(links);
   return wrap;
 }
@@ -120,7 +138,7 @@ function render() {
   const [heading, description, keys] = tabs[currentTab];
   const terms = query.value.toLowerCase().trim().split(/\s+/u).filter(Boolean);
   let rows = getRows(keys).filter(item => {
-    const searchable = [item.product, item.title, item.seller, item.label, item.kind, item.url].join(' ').toLowerCase();
+    const searchable = [item.product, item.title, item.seller, item.label, item.kind, item.platform, item.url].join(' ').toLowerCase();
     return terms.every(term => term.startsWith('-') && term.length > 1 ? !searchable.includes(term.slice(1)) : searchable.includes(term))
       && (currentTab !== 'market' || ((!stock.checked || item.stock !== '0') && (!kind.value || item.kind === kind.value)));
   });
@@ -131,7 +149,7 @@ function render() {
   element('description').textContent = description;
   element('filters').hidden = currentTab !== 'market';
   element('result-count').textContent = rows.length ? rows.length + ' 条结果' : '0 条结果';
-  const stale = keys.filter(key => outdated(catalog.sources[key])).map(key => catalog.sources[key].label);
+  const stale = keys.filter(key => catalog.sources[key] && outdated(catalog.sources[key])).map(key => catalog.sources[key].label);
   const notice = element('notice');
   notice.hidden = stale.length === 0;
   notice.textContent = stale.length ? stale.join('、') + ' 暂无近期快照。旧报价已标明。' : '';
@@ -168,7 +186,7 @@ element('tabs').addEventListener('click', event => {
 });
 element('search-form').addEventListener('submit', event => { event.preventDefault(); reset(); });
 query.addEventListener('input', reset);
-for (const control of [kind, sourceFilter, sort, stock]) control.addEventListener('change', reset);
+for (const control of [kind, sourceFilter, platformFilter, sort, stock]) control.addEventListener('change', reset);
 document.querySelector('.quick').addEventListener('click', event => {
   if (event.target.tagName !== 'BUTTON') return;
   query.value = event.target.textContent;
@@ -188,6 +206,22 @@ fetch('./catalog.json', {cache: 'no-cache'}).then(response => {
   return response.json();
 }).then(data => {
   catalog = data;
+  const platforms = new Set();
+  for (const key of tabs.market[2]) {
+    const source = data.sources[key];
+    if (!source?.items.length) continue;
+    const option = node('option', source.label);
+    option.value = key;
+    sourceFilter.append(option);
+    for (const item of source.items) {
+      platforms.add(marketplace(item.url));
+    }
+  }
+  for (const name of marketplaceLabels.filter(label => platforms.has(label))) {
+    const option = node('option', name);
+    option.value = name;
+    platformFilter.append(option);
+  }
   element('updated').textContent = '快照生成 ' + time(data.generated) + ' · 北京时间';
   render();
 }).catch(() => {

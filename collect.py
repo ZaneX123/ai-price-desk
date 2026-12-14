@@ -17,6 +17,10 @@ OUTPUT = Path(__file__).parent / 'site' / 'catalog.json'
 SOURCES = {
     'radar': ('aiprice', 'https://aiprice.io/stock/'),
     'good': ('AI Price Good', 'https://aipricegood.com/'),
+    'fee': ('AIFeeRadar', 'https://data.aifeeradar.com/latest.json'),
+    'china': ('AI价网（aiprice.club）', 'https://aiprice.club/'),
+    'apiPrice': ('AI API Price', 'https://aiapiprice.com/api/index.json'),
+    'pick': ('PickAIPlan', 'https://pickaiplan.com/sitemap.xml'),
     'open': ('OpenPrice', 'https://www.openprice.cc/card-products'),
     'official': ('官方价索引 · aiprice', 'https://aiprice.io/official/'),
     'api': ('OpenRouter', 'https://openrouter.ai/api/v1/models'),
@@ -94,10 +98,12 @@ def category(product, title):
         return '共享／席位'
     if re.search(r'试用|资格|日抛', value):
         return '试用／资格'
-    if re.search(r'成品|普号|独享|账密|账号|邮箱|接码', product):
+    if re.search(r'成品|普号|独享|账密|白号|邮箱|接码', value):
         return '账号／数字服务'
     if re.search(r'代充|直充|充值|开通|兑换|卡密', value):
         return '代充／兑换'
+    if re.search(r'中转|逆向|反代|API Key|Access Token|\bRT\b', value, re.I):
+        return 'API／授权'
     return '其他交付'
 
 
@@ -106,12 +112,21 @@ def duration(title):
     return '质保 ' + token[1] if token else ''
 
 
-def offer(product, title, seller, price, url, evidence, stock=None, seen=''):
+def offer(product, title, seller, price, url, evidence, stock=None, seen='',
+          term='', warranty='', shop_only=False, expired=False):
     if not all((product, title, seller, url, evidence)) or price is None or not web_url(url):
         return None
-    return dict(product=product, title=title, seller=seller, price=price, url=url,
+    parsed = urllib.parse.urlsplit(url)
+    query = urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
+    if any(re.fullmatch(r'(?:access[_-]?)?token|session(?:id)?|auth|password|api[_-]?key|secret|cookie|signature',
+                        key, re.I) for key, _ in query):
+        return None
+    query = [(key, value) for key, value in query if not re.match(r'utm_|ref$|aff$', key, re.I)]
+    safe_url = parsed._replace(query=urllib.parse.urlencode(query)).geturl() if parsed.query else url
+    return dict(product=product, title=title, seller=seller, price=price, url=safe_url,
                 evidence=evidence, kind=category(product, title), stock=stock, seen=seen,
-                warranty=duration(title), currency='CNY')
+                term=term, warranty=warranty or duration(title), currency='CNY',
+                shop_only=shop_only, expired=expired)
 
 
 def aiprice(page, url, policy):
@@ -175,6 +190,132 @@ def good(page, url, policy):
     if failures > len(paths) / 4:
         raise ValueError('目录抓取不完整')
     return data
+
+
+def public_children(urls, policy, parse, workers=4):
+    urls = list(dict.fromkeys(urls))
+    if not urls:
+        raise ValueError('公开目录为空')
+
+    def read(url):
+        if not policy.can_fetch(AGENT, url):
+            return None
+        try:
+            return parse(get(url), url)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            print(url, type(error).__name__)
+            return None
+
+    result = []
+    failures = 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        for items in pool.map(read, urls):
+            if items is None:
+                failures += 1
+            else:
+                result.extend(items)
+    if failures:
+        print(f'公开子页失败 {failures}/{len(urls)}')
+    if failures > len(urls) / 4:
+        raise ValueError('公开目录抓取不完整')
+    return result
+
+
+def fee_radar(page, url, policy):
+    snapshot_url = json.loads(page)['snapshot_url']
+    if not re.fullmatch(r'https://data\.aifeeradar\.com/v1/snapshots/[a-z0-9-]+\.json', snapshot_url):
+        raise ValueError('快照链接无效')
+    if not policy.can_fetch(AGENT, snapshot_url):
+        raise ValueError('快照受 robots.txt 限制')
+    data = []
+    for product in json.loads(get(snapshot_url))['products']:
+        generation = product['snapshot_generated_at']
+        age = datetime.now(timezone.utc) - datetime.fromisoformat(generation)
+        detail = 'https://aifeeradar.com/products/' + urllib.parse.quote(product['slug'], safe='')
+        presets = product.get('presets', [])
+        entries = product['top_offers'] + [entry for preset in presets for entry in preset.get('top_offers', [])]
+        for item in entries:
+            if item.get('currency') != 'CNY':
+                continue
+            data.append(offer(product['name'], item.get('title'),
+                              item.get('source_store_name') or item.get('source_name'),
+                              number(item.get('price')), item.get('url'), detail,
+                              '0' if item.get('status') == 'out_of_stock' else count_stock(item.get('stock_count')),
+                              item.get('last_seen_at') or generation,
+                              expired=age.total_seconds() > 7200 or item.get('freshness_status') == 'stale'))
+    return data
+
+
+def count_stock(value):
+    return str(value) if isinstance(value, int) and value >= 0 else None
+
+
+def china_prices(page, url, policy):
+    data = []
+    for row in parts(page, 'tr'):
+        cells = parts(row, 'td')
+        if len(cells) != 8:
+            continue
+        links = tags(row)
+        detail = next((a.get('href') for a in links if a.get('class') == 'px-product'), '')
+        best = next((a for a in links if a.get('class') == 'px-best'), {})
+        product = [clean(value) for value in parts(cells[0], 'b')]
+        shops = [clean(value) for value in parts(cells[5], 'b')]
+        match = re.search(r'¥([\d,.]+)\s*有货', clean(cells[2]))
+        if not match or not product or not shops or not detail.startswith('/market/category/'):
+            continue
+        if not re.search(r'gemini|gpt|codex|claude|grok|cursor|kiro|muse|AI|midjourney|sora|veo|suno|g[lr]m|deepseek|kimi|文心|即梦|可灵|通义|豆包', product[0], re.I):
+            continue
+        data.append(offer(product[0], best.get('title'), shops[0], number(match[1].replace(',', '')),
+                          best.get('href'), urllib.parse.urljoin(url, detail), seen=clean(cells[6])))
+    return data
+
+
+def api_price(page, url, policy):
+    catalog = json.loads(page)['sku_pages']
+    pages = {value['data_url']: value['page_url'] for value in catalog.values()
+             if re.fullmatch(r'https://aiapiprice\.com/data/[a-z0-9-]+\.json', value['data_url'])}
+
+    def parse(body, feed):
+        product = json.loads(body)
+        data = []
+        for item in product['offers']:
+            if item.get('status') not in ('in', 'low', 'out', 'mid') or not item.get('url'):
+                continue
+            target = item['url']
+            shop_only = target.rstrip('/') == (item.get('shop_url') or '').rstrip('/')
+            warranty = item.get('warranty') or ''
+            warranty = '' if warranty in ('未标注', '未标注质保', '-', 'unknown', '无', '无质保') else '质保 ' + warranty
+            data.append(offer(product['name'], item.get('raw'), item.get('shop'), number(item.get('price')),
+                              target, pages[feed], '0' if item['status'] == 'out' else count_stock(item.get('stock_n')),
+                              item.get('last_seen') or '', term=item.get('dur') or '', warranty=warranty,
+                              shop_only=shop_only))
+        return data
+
+    return public_children(pages, policy, parse)
+
+
+def pick_plan(page, url, policy):
+    pages = re.findall(r'<loc>(https://pickaiplan\.com/memberships/[a-z0-9_]+/)</loc>', page)
+
+    def parse(body, detail):
+        data = []
+        for island in tags(body, 'astro-island'):
+            props = json.loads(island.get('props') or '{}')
+            if 'listings' not in props or 'productName' not in props:
+                continue
+            product = props['productName'][1]
+            for _, listing in props['listings'][1]:
+                item = {key: value[1] for key, value in listing.items() if isinstance(value, list) and len(value) == 2}
+                if item.get('currency') != 'CNY':
+                    continue
+                data.append(offer(product, item.get('title'), item.get('shopName'), number(item.get('price')),
+                                  item.get('url'), detail, '0' if item.get('stock') == 'out_of_stock' else None,
+                                  item.get('capturedAt') or '', term=item.get('termRaw') or '',
+                                  warranty=item.get('warrantyNote') or ''))
+        return data
+
+    return public_children(pages, policy, parse, workers=2)
 
 
 def openprice(page, url, policy):
@@ -242,13 +383,14 @@ def collect(source, old):
         policy = allowed(url)
         if not policy.can_fetch(AGENT, url):
             raise ValueError('robots.txt 限制')
-        adapter = {'radar': aiprice, 'good': good, 'open': openprice, 'official': official, 'api': api}[source]
+        adapter = {'radar': aiprice, 'good': good, 'open': openprice, 'official': official, 'api': api,
+                   'fee': fee_radar, 'china': china_prices, 'apiPrice': api_price, 'pick': pick_plan}[source]
         items = [item for item in adapter(get(url), url, policy) if item]
         prior_count = len(old.get('items', []))
         if not items or len(items) < prior_count * 0.45:
             raise ValueError('返回数据过少')
         entry = dict(items=items, checked=attempt, state='ok')
-    except (OSError, ValueError, KeyError) as error:
+    except (OSError, ValueError, KeyError, TypeError) as error:
         print(f'{label} 更新失败 · {type(error).__name__}: {error}')
         entry = dict(items=old.get('items', []), checked=old.get('checked'), state='stale')
     print(f"{label}: {len(entry['items'])} / {entry['state']}")

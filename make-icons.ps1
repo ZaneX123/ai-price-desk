@@ -4,9 +4,9 @@ foreach ($size in (192, 512)) {
     $drawing = [Drawing.Graphics]::FromImage($image)
     $drawing.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $drawing.TextRenderingHint = [Drawing.Text.TextRenderingHint]::AntiAliasGridFit
-    $drawing.Clear([Drawing.ColorTranslator]::FromHtml('#152f29'))
-    $ink = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#152f29'))
-    $green = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#d3ed96'))
+    $drawing.Clear([Drawing.ColorTranslator]::FromHtml('#5144b7'))
+    $ink = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#5144b7'))
+    $green = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#f0eaff'))
     $drawing.FillPolygon($green, [Drawing.PointF[]] @(
         [Drawing.PointF]::new((.17*$size),(.33*$size)),
         [Drawing.PointF]::new((.37*$size),(.18*$size)),

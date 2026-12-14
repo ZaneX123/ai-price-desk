@@ -17,7 +17,7 @@ python -m http.server 8765 --bind 127.0.0.1 --directory site
 
 ## 收录口径
 
-- 商家报价来自 [aiprice](https://aiprice.io/stock/) 及 [AI Price Good](https://aipricegood.com/)，采集公开页面中带原商品链接的记录。应用合并重复商品链接，按交付方式筛选。商品名称、库存和售后为来源公布的信息，结算时以商家页面为准。
+- 商家报价汇总 [aiprice](https://aiprice.io/stock/)、[AI Price Good](https://aipricegood.com/)、[AIFeeRadar 公开快照](https://aifeeradar.com/price-radar-api.md)、[AI价网（aiprice.club）](https://aiprice.club/)、[AI API Price 品类接口](https://aiapiprice.com/skill) 和 [PickAIPlan](https://pickaiplan.com/subscriptions/)。应用按公开商品链接去重，可按交易平台和交付方式筛选；仅有店铺入口的报价按店铺和商品名去重，并标明「到店查商品」。商品名称、库存和售后为来源公布的信息，结算时以商家页面为准。
 - 平台行情来自 [OpenPrice](https://www.openprice.cc/card-products/)，保留公开分类的起价、在售渠道数和分类页地址。
 - 官方订阅报价来自 [aiprice 官方价索引](https://aiprice.io/official/)，每条带厂商官网，保留原币和账期。
 - 模型 API 来自 [OpenRouter 定价目录](https://openrouter.ai/docs/api/api-reference/models/get-models)，显示每百万文本 Token 的输入、输出价。范围由公开目录决定。

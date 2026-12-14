@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#152f29">
+  <meta name="theme-color" content="#eeebfc">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="robots" content="noindex,nofollow">
   <title>价签 · AI 商品比价</title>
@@ -47,7 +47,9 @@
         <label class="sr" for="kind">交付方式</label>
         <select id="kind"><option value="">全部交付方式</option></select>
         <label class="sr" for="market-source">报价来源</label>
-        <select id="market-source"><option value="">全部来源</option><option value="radar">aiprice</option><option value="good">AI Price Good</option></select>
+        <select id="market-source"><option value="">全部报价来源</option></select>
+        <label class="sr" for="platform">交易平台</label>
+        <select id="platform"><option value="">全部交易平台</option></select>
         <label class="availability"><input type="checkbox" id="available" checked>隐藏缺货</label>
       </div>
       <p id="notice" class="notice" hidden></p>
@@ -58,7 +60,7 @@
   <dialog id="source-dialog">
     <form method="dialog"><button class="close" aria-label="关闭">关闭</button></form>
     <h2>数据来源</h2>
-    <p>时间为北京时间。每条报价提供采集页面和原始入口。</p>
+    <p>覆盖公开报价。部分来源只提供店铺入口，价格和库存请到商家页面核对。</p>
     <div id="source-list"></div>
   </dialog>
   <footer class="shell"><span>价签</span><span id="updated"></span></footer>
