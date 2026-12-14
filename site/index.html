@@ -10,9 +10,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./style.css?v=5">
+  <link rel="stylesheet" href="./style.css?v=6">
   <script defer src="./guide.js?v=5"></script>
-  <script defer src="./app.js?v=5"></script>
+  <script defer src="./app.js?v=6"></script>
   <script defer src="./plans.js?v=5"></script>
 </head>
 <body>
@@ -58,6 +58,11 @@
     <section id="renew" hidden></section>
     <section id="guide" hidden></section>
   </main>
+  <aside id="scroll-control" aria-label="页面滚动">
+    <span id="scroll-percent">0%</span>
+    <input id="scroll-slider" type="range" min="0" max="100" value="0" aria-label="页面浏览进度">
+    <button id="scroll-top" aria-label="返回顶部">↑</button>
+  </aside>
   <nav id="dock" aria-label="主导航">
     <button data-page="shop" aria-pressed="true"><i data-icon="store"></i>逛商店</button>
     <button data-page="renew"><i data-icon="rotate-ccw"></i>下次续费</button>

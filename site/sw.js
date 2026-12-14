@@ -1,5 +1,5 @@
-const cacheName = 'price-desk-v5';
-const shell = ['./', './index.html', './style.css?v=5', './app.js?v=5', './manifest.webmanifest', './icon-192.png', './icon-512.png', './catalog.json',
+const cacheName = 'price-desk-v6';
+const shell = ['./', './index.html', './style.css?v=6', './app.js?v=6', './manifest.webmanifest', './icon-192.png', './icon-512.png', './catalog.json',
   './guide.js?v=5', './plans.js?v=5',
   './assets/claude.png',
   './assets/codex.png',

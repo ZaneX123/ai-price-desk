@@ -197,3 +197,10 @@ dialog header{display:flex;justify-content:space-between;align-items:center;padd
 }
 #explore{color:#12695e;font-weight:650}
 @media(max-width:360px){.toolbar{gap:6px;font-size:12px}#filters svg{display:none}}
+
+#scroll-control{position:fixed;right:max(3px,env(safe-area-inset-right));bottom:calc(98px + env(safe-area-inset-bottom));z-index:2;display:flex;flex-direction:column;align-items:center;width:36px;padding:5px 0;background:#ffffffe8;border:1px solid #ddd9f2;border-radius:22px;box-shadow:0 3px 14px #30256820;color:#5842c3;opacity:.48;transition:opacity .25s}
+#scroll-control.active,#scroll-control:focus-within{opacity:1}
+#scroll-percent{font-size:10px;font-weight:700}
+#scroll-slider{writing-mode:vertical-lr;direction:rtl;appearance:slider-vertical;width:30px;height:100px;accent-color:#7966ce;touch-action:none;cursor:pointer}
+#scroll-top{width:34px;min-height:34px;font-size:21px;color:#5842c3}
+body:has(dialog[open]) #scroll-control{visibility:hidden}

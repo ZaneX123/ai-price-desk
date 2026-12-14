@@ -823,3 +823,28 @@ if ('serviceWorker' in navigator) {
   });
   navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(value => {registration = value;}).catch(() => {});
 }
+
+const scrollControl = element('scroll-control');
+const scrollSlider = element('scroll-slider');
+let scrollFade;
+function updateScrollProgress() {
+  const distance = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+  const percent = distance ? Math.round(Math.min(1, Math.max(0, scrollY / distance)) * 100) : 0;
+  scrollSlider.value = percent;
+  element('scroll-percent').textContent = percent + '%';
+  scrollControl.hidden = distance < 100;
+}
+window.addEventListener('scroll', () => {
+  updateScrollProgress();
+  scrollControl.classList.add('active');
+  clearTimeout(scrollFade);
+  scrollFade = setTimeout(() => scrollControl.classList.remove('active'), 1800);
+}, {passive:true});
+scrollSlider.addEventListener('input', () => {
+  const distance = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+  window.scrollTo(0, distance * Number(scrollSlider.value) / 100);
+});
+element('scroll-top').onclick = () => window.scrollTo({top:0, behavior:'smooth'});
+window.addEventListener('resize', updateScrollProgress);
+new ResizeObserver(updateScrollProgress).observe(document.body);
+updateScrollProgress();
