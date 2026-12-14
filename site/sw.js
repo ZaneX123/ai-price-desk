@@ -1,6 +1,6 @@
-const cacheName = 'price-desk-v4';
-const shell = ['./', './index.html', './style.css', './app.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './catalog.json',
-  './guide.js', './plans.js',
+const cacheName = 'price-desk-v5';
+const shell = ['./', './index.html', './style.css?v=5', './app.js?v=5', './manifest.webmanifest', './icon-192.png', './icon-512.png', './catalog.json',
+  './guide.js?v=5', './plans.js?v=5',
   './assets/claude.png',
   './assets/codex.png',
   './assets/cursor.png',
@@ -38,12 +38,16 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     try {
-      const response = await fetch(request);
+      const response = await fetch(request, {cache:'no-cache'});
       if (!response.ok) throw new Error('页面不可用');
-      await cache.put(request, response.clone());
+      await cache.put(request, response.clone()).catch(() => {});
       return response;
     } catch {
-      return await cache.match(request) || (request.mode === 'navigate' && await cache.match('./index.html')) || Response.error();
+      const saved = await cache.match(request);
+      if (saved && request.url.endsWith('/catalog.json')) {
+        return new Response(saved.body, {headers:{'Content-Type':'application/json','X-Saved-Prices':'1'}});
+      }
+      return saved || (request.mode === 'navigate' && await cache.match('./index.html')) || Response.error();
     }
   })());
 });

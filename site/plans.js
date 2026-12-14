@@ -3,9 +3,9 @@
 // 个人设置只在浏览器保存。首次打开带日期的链接后移除片段。
 const plans = {
   google: {
-    title:'Google AI Pro', label:'谷歌自有号代充', brand:'gemini',
+    title:'Google AI Pro', label:'给自己的谷歌号充值', brand:'gemini',
     question:'你要保留自己的 Google 账号吗？',
-    advice:'优先查学生续订优惠。等现有权益结束后再比较月卡，别为代充交出账号控制权。',
+    advice:'先看看下次会扣谁的钱，再查还有没有学生价。没到期先别买，谁要密码和验证码都别给。',
     steps:[
       ['现在先查续费和扣款卡','打开 Google One 核对到期日、下次扣费日和付款方式。若银行卡属于别人，先确认持卡人授权。未获同意就不要继续扣款，在原订阅渠道关闭自动续费，保存确认页面。'],
       ['找不到二步验证怎么办？','先保留已登录的设备。进入 Google 账号的安全设置，核对恢复手机号、邮箱和两步验证。登录时可选“尝试其他方式”，查看手机提示、通行密钥或备用码。恢复手机号未必能充当第二步。恢复后再配置备用验证方式，自己保管备用码。'],
@@ -18,9 +18,9 @@ const plans = {
       ['取消续费说明','https://support.google.com/googleone/answer/9056360?hl=zh-CN']]
   },
   plus: {
-    title:'ChatGPT Plus', label:'已接码成品号', brand:'openai',
+    title:'ChatGPT Plus', label:'卖家收过验证码的账号', brand:'openai',
     question:'已接过验证码，为什么还会丢号？',
-    advice:'建议用自己注册的账号。预算紧先用免费版，集中学习或写代码需要时再按月订阅。',
+    advice:'不建议再买别人注册的号。卖家收过短信，你下次却可能收不到。先用自己的免费号，忙的时候再买一个月。',
     steps:[
       ['已接码能保证什么？','只代表卖家声称完成过一次短信验证。无法证明你控制原邮箱、手机号或找回流程，也不保证剩余用量、会员时长或下次能登录。'],
       ['首登和整月差在哪？','“1 小时内保首登”通常只处理最初登录失败。月卡日期还没到，也可能因账号收回、订阅撤销或服务限制而无法继续使用。没有承诺的天数不要算进预算。'],
@@ -31,14 +31,16 @@ const plans = {
       ['Plus 费用说明','https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus']]
   }
 };
+function validDate(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
+    && new Date(value).toISOString().slice(0,10) === value;
+}
 function readPlan() {
   let prefs = {};
   try {prefs = JSON.parse(localStorage.getItem('price-desk-renewal')) || {};} catch {}
   const values = new URLSearchParams(location.hash.slice(1));
-  const valid = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
-    && new Date(value).toISOString().slice(0,10) === value;
   for (const key of Object.keys(plans)) {
-    if (!valid(prefs[key])) prefs[key] = valid(values.get(key)) ? values.get(key) : '';
+    if (!validDate(prefs[key])) prefs[key] = validDate(values.get(key)) ? values.get(key) : '';
   }
   if (values.has('plus') || values.has('google')) {
     history.replaceState(null,'',location.pathname + location.search);
@@ -95,25 +97,65 @@ function editPlan() {
     field.append(input);
     form.append(field);
   }
-  const budget = node('label','每月两项合计预算（元）');
+  const paste = node('label','一次填两个日期');
+  const input = node('input');
+  input.type = 'text';
+  input.autocomplete = 'off';
+  input.placeholder = '把米米给你的整行日期粘贴到这里';
+  input.maxLength = 80;
+  const tip = node('p','也可以直接点下面的日期来改。','caption');
+  tip.setAttribute('role','status');
+  input.oninput = () => {
+    const text = input.value.trim();
+    const pair = /^Plus\s+(\d{4}-\d{2}-\d{2})\s+Google\s+(\d{4}-\d{2}-\d{2})$/i.exec(text);
+    const ok = pair && validDate(pair[1]) && validDate(pair[2]);
+    const error = text && !ok ? '日期没看懂。请粘贴完整一行，或清空后手动选。' : '';
+    input.setCustomValidity(error);
+    tip.textContent = error || '也可以直接点下面的日期来改。';
+    if (!ok) return;
+    form.elements.plus.value = pair[1];
+    form.elements.google.value = pair[2];
+    input.value = '';
+    tip.textContent = '填好了，核对一下，再点「保存在本机」。';
+  };
+  paste.append(input,tip);
+  form.prepend(paste);
+  const budget = node('label','每月最多愿意花多少钱（两项合计，元）');
   const amount = node('input');
   amount.name = 'budget';
   amount.type = 'number';
   amount.min = '0';
   amount.step = '0.01';
-  amount.placeholder = '选填，按可支配金额设置';
+  amount.placeholder = '不确定就留空';
   amount.value = preferences.budget ?? '';
   budget.append(amount);
-  form.append(budget,node('p','只保存在当前浏览器。主屏幕应用与 Safari 的数据可能分开，清除网站数据会移除设置。','caption'));
+  form.append(budget,node('p','只存在这里，不会上传。请从手机主屏幕打开后保存。换手机前可先复制日期。','caption'));
   const save = node('button','保存在本机','primary');
   save.type = 'submit';
   form.append(save);
+  if (preferences.plus && preferences.google) {
+    const copy = button('复制已保存的两个日期',async () => {
+      const line = 'Plus ' + preferences.plus + ' Google ' + preferences.google;
+      try {
+        await navigator.clipboard.writeText(line);
+        copy.textContent = '已复制，可粘贴到另一台设备';
+      } catch {
+        input.value = line;
+        input.focus();
+        input.select();
+        tip.textContent = '请长按选中的日期复制。';
+      }
+    },'secondary');
+    copy.type = 'button';
+    form.append(copy);
+  }
   form.onsubmit = event => {
     event.preventDefault();
     Object.assign(preferences,Object.fromEntries(new FormData(form)));
     storePlan(preferences);
     sheet.close();
     render();
+    toast(temporaryStorage ? "这次没存上，请检查手机的存储设置" : "已保存在这台设备上");
   };
   body.append(form);
 }
@@ -134,7 +176,7 @@ function planView() {
   top.append(node('h1','下次续费','flex'),button('日期和预算',editPlan,'secondary','sliders-horizontal'));
   const hasBudget = preferences.budget !== '' && preferences.budget != null;
   panel.replaceChildren(top,node('p',hasBudget ? '两项合计每月预算 ¥' + preferences.budget + '。先留钱给常用的一项。' :
-    '先看现有权益，再决定这个月要不要花钱。','caption'));
+    '点「日期和预算」填好到期日。快到期的会排在前面。','caption'));
   if (temporaryStorage) panel.append(node('p','当前浏览器仅能临时保存。','alert'));
   const keys = Object.keys(plans).sort((a,b) => (preferences[a] || '9999').localeCompare(preferences[b] || '9999'));
   for (const key of keys) {
@@ -157,16 +199,16 @@ function planView() {
     box.append(node('strong',plan.label + ' · ' + matches.length + ' 条'));
     if (prices.length) {
       const middle = (prices[Math.floor((prices.length-1)/2)] + prices[Math.floor(prices.length/2)])/2;
-      const scope = key === 'google' ? '其中标有月卡的 ' + group.length + ' 条' : '单个账号，时长各异';
-      box.append(node('p',scope + '，中间价 ' + money(Math.round((middle + Number.EPSILON) * 100) / 100,'CNY') + '。'));
+      const scope = key === 'google' ? '其中 ' + group.length + ' 条写了月卡' : '每个账号能用多久不一样';
+      box.append(node('p',scope + '，中间价约 ' + money(Math.round((middle + Number.EPSILON) * 100) / 100,'CNY') + '。'));
       if (key === 'plus') {
         const short = matches.filter(item => /首登|小时|日抛|不保|无质保/.test(item.title + item.warranty));
-        box.append(node('p',short.length + ' 条提及首登、小时级或有限售后，先看细则。'));
+        box.append(node('p',short.length + ' 条写了只管第一次登录、只管几小时等限制。'));
       }
-      if (hasBudget) box.append(node('p','单份标价不超过整月预算的有 ' + prices.filter(price => price <= Number(preferences.budget)).length + ' 条。'));
+      if (hasBudget) box.append(node('p','单份价格在预算内的有 ' + prices.filter(price => price <= Number(preferences.budget)).length + ' 条。'));
     }
-    box.append(node('p',key === 'google' ? '已排除明确标注的成品号、共享和试用。需再确认能续老账号。' :
-      '只取标题声称已接码的账号，手机归属未经核实。标价按份计算，无法保证用满一个月。','caption'));
+    box.append(node('p',key === 'google' ? '先问卖家，原来用过学生优惠的老账号能不能续。' :
+      '这是买一个账号的钱。谁能收到下次验证码、能用几天，都要另问。','caption'));
     const actions = node('div',null,'row');
     actions.append(button('怎么买更合适',() => planDetail(key),'secondary flex'),button('查看报价',() => {
       sheet.close();
@@ -187,5 +229,5 @@ function planView() {
     }
     panel.append(card);
   }
-  panel.append(node('p','按商品文字筛选，已排除缺货、过旧及部分敏感报价。中间价取排序后的中位数，未核实承诺和成交情况。','caption'));
+  panel.append(node('p','根据卖家写的内容挑选。跳过了缺货、旧报价和部分高风险商品。能不能用满一个月，要看卖家具体怎么承诺。','caption'));
 }

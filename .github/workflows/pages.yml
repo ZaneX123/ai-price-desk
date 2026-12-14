@@ -2,9 +2,10 @@ name: 更新报价并发布
 on:
   workflow_dispatch:
   schedule:
-    - cron: '23 3-21/3 * * *'
-    - cron: '23 0 * * 0,2-6'
-    - cron: '23 0 * * 1'
+    - cron: '17,47 * * * 0,2-6'
+    - cron: '17,47 1-23 * * 1'
+    - cron: '47 0 * * 1'
+    - cron: '17 0 * * 1'
   push:
     branches: [main]
 permissions:
@@ -40,7 +41,7 @@ jobs:
             fi
           fi
       - name: 采集报价
-        run: python collect.py --previous .previous.json
+        run: python collect.py --previous .previous.json ${{ github.event_name == 'schedule' && '--scheduled' || '' }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
@@ -49,7 +50,7 @@ jobs:
 
 
       - name: 每周保存一次报价基线
-        if: github.event_name == 'schedule' && github.event.schedule == '23 0 * * 1'
+        if: github.event_name == 'schedule' && github.event.schedule == '17 0 * * 1'
         run: |
           git add site/catalog.json
           if ! git diff --cached --quiet; then

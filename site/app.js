@@ -83,9 +83,9 @@ const brands = [
 const marketKeys = ['radar','good','fee','china','apiPrice','pick','smallMarkets'];
 const sections = {
   market: ['商家报价', ''],
-  official: ['官网订阅', '官网价格按原币显示。账期、地区和税费以官方结算页为准。'],
-  api: ['模型单价', '适合用软件调用模型。价格按每百万个文字单位（Token）计算，输入和输出分别收费。'],
-  relay: ['第三方中转', '下方价格为购买 1 美元站内额度所需的人民币。模型倍率还会影响实际扣费。'],
+  official: ['官网订阅', '大字看人民币估价，小字看原价。实际扣多少，还要看付款当天的汇率和税费。'],
+  api: ['模型单价', '给软件用的，和聊天会员分开买。按每百万个小段文字计价，你发的和 AI 回的分开算。'],
+  relay: ['第三方中转', '这里看买 1 美元余额要花多少人民币。不同模型扣钱速度不同。'],
   open: ['平台起价', '这里只显示分类起价和在售渠道数，实际商品请查商家报价。'],
   regions: ['地区参考', '海外地区低价折算成人民币，仅供参考。购买前确认自己符合当地账号及付款要求。']
 };
@@ -100,7 +100,7 @@ const sheet = element('sheet');
 const body = element('sheet-body');
 const results = element('results');
 const sort = element('sort');
-const filterDefaults = {platform:'',source:'',kind:'',max:'',stock:true,hide:false,direct:false,category:'',plan:''};
+const filterDefaults = {platform:'',source:'',kind:'',max:'',stock:true,hide:false,direct:false,rotating:false,category:'',plan:''};
 const saved = new Set(loadList('saved'));
 const compare = new Set(loadList('compare'));
 const items = new Map();
@@ -233,7 +233,31 @@ function unit(item) {
   if (item.period) return ' / ' + item.period;
   return '';
 }
+function yuanRate(code) {
+  if (code === 'CNY') return 1;
+  const rates = catalog?.rates;
+  if (!rates || !Number.isFinite(rates[code]) || rates[code] <= 0 ||
+      !(Math.abs(Date.now() - Date.parse(rates.date)) < 7 * 86400000)) return null;
+  return rates[code];
+}
+function yuan(value,rate) {
+  const price = value * rate;
+  if (price && price < 0.00000001) return '低于 ¥0.00000001';
+  return '约 ' + money(Number(price.toFixed(price < 0.01 ? 8 : price < 1 ? 4 : 2)),'CNY');
+}
 function priceBox(item) {
+  const rate = item.currency !== 'CNY' && yuanRate(item.currency);
+  if (rate) {
+    const box = node('div',yuan(item.price,rate),'price foreign');
+    box.append(node('small',unit(item)));
+    let original = money(item.price,item.currency);
+    if (item.output != null) {
+      box.append(node('small','每百万输出 ' + yuan(item.output,rate),'subprice'));
+      original += ' / ' + money(item.output,item.currency);
+    }
+    box.append(node('small','原价 ' + original,'subprice'));
+    return box;
+  }
   const price = node('div', money(item.price,item.currency),'price');
   price.append(node('small',unit(item)));
   if (item.output != null) price.append(node('small', ' · 输出 ' + money(item.output,item.currency)));
@@ -245,7 +269,7 @@ function originTime(item) {
   return /前$/.test(item.seen) ? '采集时显示 ' + item.seen : item.seen;
 }
 function facts(item) {
-  if (item.section === 'market') return [item.term || '时长待确认',item.warranty || '质保待确认',
+  if (item.section === 'market') return [item.term || '没写能用多久',item.warranty || '没写保多久',
     item.stock === '0' ? '缺货' : item.stock ? '余 ' + item.stock + ' 件' : '库存待确认'];
   if (item.ratios) return Object.entries(item.ratios).filter(([,ratio]) => ratio != null).map(([model,ratio]) => model + ' ' + ratio + '×');
   if (item.count) return [item.count + ' 个在售渠道'];
@@ -297,6 +321,7 @@ function card(item) {
   wrap.append(heading);
   const meta = node('div',null,'meta');
   meta.append(node('span',item.mode,'pill'));
+  if (item.rotating) meta.append(node('span','轮换店铺','new-shop'));
   if (item.stale) meta.append(node('span','旧报价','danger'));
   if (item.shop_only) meta.append(node('span','仅店铺链接','dim'));
   if (item.section === 'market' && item.stock === '0') meta.append(node('span','缺货','danger'));
@@ -308,7 +333,7 @@ function card(item) {
   } else wrap.append(node('p',facts(item).join(' · '),'seller'));
   const actions = node('div',null,'actions');
   if (item.section !== 'market') actions.append(priceBox(item));
-  else actions.append(node('span',item.warranty || '质保待确认','seller flex'));
+  else actions.append(node('span',item.warranty || '没写保多久','seller flex'));
   actions.append(toggleButton(item,'compare'),button('看详情',() => details(item),'primary'));
   wrap.append(actions);
   return wrap;
@@ -338,7 +363,20 @@ function details(item) {
   if (item.title !== item.product) body.append(node('p',item.title,'raw'));
   body.append(node('p',[item.mode,...facts(item)].join(' · '),'caption'));
   const blocked = item.stale || item.stock === '0' || item.risk.level === 3 || !item.url.startsWith('https:');
-  if (item.section === 'market') body.append(node('p','商家自述，未核实身份和履约能力。','caption'));
+  if (item.section === 'market') {
+    const advice = {
+      '卖家提供账号':'你拿到别人注册的账号。对方可能把号找回，别往里面放作业原件或银行卡。',
+      '多人或团队':'你和别人一起用，可能被移出。问清楚谁能看到你的聊天记录。',
+      '卡密兑换':'你会收到一串码。先问去哪里换、老账号能不能用、用不了退不退钱。',
+      '给账号充值':'有人帮你开会员。先问充到哪个号，如果要密码或验证码就停下。',
+      '试用资格':'可能花了钱还要自己申请，最后也不一定能开通。',
+      '登录凭证':'别人拿着登录文件也可能进你的账号，建议跳过。',
+      '身份或短信验证':'别把证件、验证码发给卖家，建议跳过。'
+    };
+    body.append(node('p',advice[item.mode] || '先问卖家到底给什么、能用几天，没说清楚就先别买。','plain'));
+  } else if (item.currency !== 'CNY' && yuanRate(item.currency)) {
+    body.append(node('p','按 ' + catalog.rates.date + ' 的汇率估算，付款时可能有差价。','caption'));
+  }
   if (item.stale || item.stock === '0') body.append(node('div',item.stale ? '旧报价，等待下次更新后再核价。' : '来源标记已缺货。','alert'));
   const caution = node('div',null,'caution level' + item.risk.level);
   for (const [label,advice] of item.risk.notes) caution.append(node('strong',label),node('p',advice));
@@ -397,7 +435,7 @@ function guide() {
   start.append(node('h2','按用途找商品'));
   for (const [title,desc,target] of [
     ['用自己的账号开会员','优先看厂商的价格和订阅条件。','official'],
-    ['看看其他商家的报价','同一种交付方式、时长和质保一起比。','market'],
+    ['看看其他商家的报价','看拿到什么、能用多久、坏了管不管。','market'],
     ['给软件购买模型用量','比较输入和输出单价，另查中转充值。','api']
   ]) {
     const link = button('',() => {choosePage('shop');chooseSection(target,'');},'guide-link');
@@ -433,8 +471,13 @@ function guide() {
 }
 function showSources() {
   show('报价从哪里来');
-  body.append(node('p','报价来自公开页面和价格目录，每 3 小时尝试更新。仅汇总可读取的部分记录。时间按北京时间显示，商家标注的相对时间以采集时为准。'),
-    node('p','风险提示根据商品文字生成，无法核实卖家身份、承诺或实际库存。付款前请看结算页。','caption'));
+  body.append(node('p','每半小时尝试查一批价格。大目录约 1 到 3 小时查一次，可能延迟。下面是各家上次查到的时间（北京时间）。'),
+    node('p','「检查更新」会取回已经查到的报价。库存和价格可能变，付钱前再看一遍订单。','caption'));
+  if (yuanRate('USD') && yuanRate('SGD')) {
+    body.append(safeLink('https://frankfurter.dev/','人民币换算 · Frankfurter ↗'),
+      node('p',catalog.rates.date + ' · 1 美元约 ' + catalog.rates.USD.toFixed(4) +
+        ' 元，1 新加坡元约 ' + catalog.rates.SGD.toFixed(4) + ' 元。'));
+  } else body.append(node('p','暂时没查到近期汇率，外币只显示原价。'));
   for (const [key,entry] of Object.entries(catalog?.sources || {})) {
     const row = node('div',null,'source');
     const label = key === 'regions' ? 'AI价网（aiprice.club）· 地区参考' : entry.label;
@@ -452,7 +495,7 @@ function comparison(rows) {
   wrap.style.setProperty('--count',rows.length);
   const units = new Set(rows.map(row => [row.product,row.section,row.currency,row.period,row.term,row.mode].join('|')));
   if (units.size > 1) wrap.append(node('p','交付、时长、币种或计费单位不同，请分别核对。','alert'));
-  else wrap.append(node('p','先比交付内容、时长和售后，再看价格。','caption'));
+  else wrap.append(node('p','先看买到什么、能用多久、出问题谁管，再比价。','caption'));
   for (const [name, field] of [
     ['商品',item => item.product],['店铺或来源',item => item.seller || item.label],
     ['单份报价',item => priceBox(item)],['买到什么',item => item.mode],
@@ -483,7 +526,7 @@ function filterDialog() {
   const market = all.filter(item => item.section === 'market');
   const choices = [
     ['category','用途',Object.keys(categories)],
-    ['kind','交付方式',[...new Set(market.map(item => item.mode))]],
+    ['kind','买到什么',[...new Set(market.map(item => item.mode))]],
     ['platform','交易平台',marketplaceLabels.filter(name => market.some(item => item.platform === name))],
     ['source','报价来源',marketKeys.filter(key => bySource.get(key)?.size)]
   ];
@@ -507,7 +550,7 @@ function filterDialog() {
   max.placeholder = '不限';
   budget.append(max);
   form.append(budget);
-  for (const [key,label] of [['stock','隐藏缺货'],['direct','只看有商品直达链接的报价'],['hide','隐藏账号、共享、凭证等高风险报价']]) {
+  for (const [key,label] of [['stock','隐藏缺货'],['direct','只看有商品直达链接的报价'],['rotating','只看轮换店铺（每天换一批看看）'],['hide','隐藏风险较高或太旧的报价']]) {
     const field = node('label',label,'full tick');
     const box = node('input');
     box.type = 'checkbox';
@@ -537,7 +580,7 @@ function selectedRows() {
     if (item.section !== section) return false;
     if (market && filters.plan && !matchPlan(item,filters.plan)) return false;
     if (market && ((filters.platform && filters.platform !== item.platform) ||
-        (filters.kind && filters.kind !== item.mode) || (filters.max && item.price > Number(filters.max)) ||
+        (filters.rotating && !item.rotating) || (filters.kind && filters.kind !== item.mode) || (filters.max && item.price > Number(filters.max)) ||
         (filters.stock && item.stock === '0') || (filters.hide && (item.risk.level >= 2 || item.stale)) ||
         (filters.direct && (item.shop_only || item.stale || item.risk.level === 3)) ||
         (filters.category && !categories[filters.category].test(item.search)))) return false;
@@ -545,8 +588,8 @@ function selectedRows() {
       !item.search.includes(term.slice(1)) : item.search.includes(term));
   });
   if (sort.value !== 'match') {
-    return rows.sort((a,b) => Number(a.stale)-Number(b.stale) || a.currency.localeCompare(b.currency) ||
-      (a.price-b.price)*(sort.value === 'price' ? 1 : -1));
+    return rows.sort((a,b) => Number(a.stale)-Number(b.stale) || (yuanRate(a.currency) && yuanRate(b.currency) ? 0 : a.currency.localeCompare(b.currency)) ||
+      (a.price*(yuanRate(a.currency) || 1)-b.price*(yuanRate(b.currency) || 1))*(sort.value === 'price' ? 1 : -1));
   }
   const preferred = ['ChatGPT Plus','Claude Pro','Gemini Pro','Codex','Cursor Pro','Grok','Muse','Kiro'];
   const rank = item => {
@@ -619,12 +662,15 @@ function render() {
     const market = section === 'market';
     const active = market ? activeFilters() : [];
     element('filters').hidden = !market;
+    element('explore').hidden = !market || active.length > 0 || Boolean(query.value.trim()) || !all.some(i => i.rotating && i.stock !== '0');
     element('applied').textContent = active.length || '';
     element('discover').hidden = Boolean(query.value.trim()) || !market || active.length > 0;
     const description = element('description');
     description.textContent = market && filters.plan ? plans[filters.plan].advice : sections[section][1];
+    if (market && filters.rotating) description.textContent = '每天从商家目录换一批店来看看。只按公开商品挑选，店铺信誉还要自己核对。';
+    if (['official','api'].includes(section) && !yuanRate('USD')) description.textContent = '近期汇率暂时不可用，先看原价。';
     description.hidden = !description.textContent;
-    const labels = {plan:filters.plan ? plans[filters.plan].label : '',max:'上限 ¥' + filters.max,stock:'含缺货',direct:'可直达',hide:'隐藏高风险',source:catalog.sources[filters.source]?.label};
+    const labels = {rotating:'轮换店铺',plan:filters.plan ? plans[filters.plan].label : '',max:'上限 ¥' + filters.max,stock:'含缺货',direct:'可直达',hide:'隐藏高风险',source:catalog.sources[filters.source]?.label};
     element('active').replaceChildren(...active.map(key => button((labels[key] || filters[key]) + ' ×',() => {
       filters[key] = filterDefaults[key];
       reset();
@@ -633,9 +679,9 @@ function render() {
     element('result-count').textContent = rows.length.toLocaleString('zh-CN') + ' 条报价';
     const keys = market ? filters.source ? [filters.source] : marketKeys : [section];
     const outdatedKeys = keys.filter(key => !catalog.sources[key] || outdated(catalog.sources[key]));
-    if (outdatedKeys.length || !navigator.onLine) {
+    if (outdatedKeys.length || offlineCopy || !navigator.onLine) {
       notice.hidden = false;
-      notice.textContent = !navigator.onLine ? '离线浏览中，联网后再核价。' : '部分来源待更新，旧报价已标注。';
+      notice.textContent = offlineCopy || !navigator.onLine ? '没连上报价网站，显示上次保存的价格。' : '部分来源待更新，旧报价已标注。';
     }
   } else {
     const isCompare = page === 'compare';
@@ -691,6 +737,10 @@ element('starter').onclick = () => choosePage('guide');
 element('sources').onclick = showSources;
 element('home').onclick = () => {choosePage('shop');clearShop();};
 element('filters').onclick = filterDialog;
+element('explore').onclick = () => {
+  filters.rotating = true;
+  reset();
+};
 element('search-form').onsubmit = event => {event.preventDefault();query.blur();reset();};
 query.oninput = reset;
 sort.onchange = reset;
@@ -702,26 +752,74 @@ element('more').onclick = () => {
 };
 guide();
 updateBadges();
-async function loadCatalog() {
+const refreshButton = element('refresh');
+let lastCheck = 0;
+let offlineCopy = false;
+let registration;
+async function loadCatalog(manual = false) {
+  if (refreshButton.disabled) return;
+  refreshButton.disabled = true;
+  lastCheck = Date.now();
+  const stop = new AbortController();
+  const timeout = setTimeout(() => stop.abort(),20000);
   try {
-    const response = await fetch('./catalog.json',{cache:'no-cache'});
+    const response = await fetch('./catalog.json',{cache:'no-cache',signal:stop.signal});
     if (!response.ok) throw new Error('读取报价失败');
     const data = await response.json();
-    if (!data.sources) throw new Error('报价格式异常');
-    indexCatalog(data);
-    catalog = data;
-    element('updated').textContent = time(data.generated) + ' 更新';
-    if (Date.now() - Date.parse(data.generated) > 9*3600000) element('updated').textContent += ' · 旧';
+    if (!data.sources || !Number.isFinite(Date.parse(data.generated)) ||
+        !Object.values(data.sources).every(source => Array.isArray(source.items))) throw new Error('报价格式异常');
+    const changed = !catalog || data.generated > catalog.generated;
+    offlineCopy = response.headers.has('X-Saved-Prices') || !navigator.onLine;
+    if (changed || data.generated === catalog.generated) {
+      items.clear();
+      bySource.clear();
+      listings.clear();
+      all.length = 0;
+      indexCatalog(data);
+      catalog = data;
+    }
+    const old = Date.now() - Date.parse(catalog.generated) > 9*3600000;
+    element('updated').textContent = time(catalog.generated) + (offlineCopy ? ' 离线' : old ? ' 旧报价' : ' 更新');
+    element('sources').toggleAttribute('data-old',offlineCopy || old);
     render();
+    if (manual) toast(offlineCopy ? '暂时连不上，显示上次保存的价格' : old ? '暂时只有旧报价' : changed ? '已取回新报价' : '已检查，暂时没有更新');
   } catch {
-    element('updated').textContent = '报价加载失败';
-    element('result-count').textContent = '报价加载失败';
-    results.replaceChildren(button('重新加载',() => location.reload(),'secondary','rotate-ccw'));
+    offlineCopy = true;
+    if (catalog) {
+      element('updated').textContent = time(catalog.generated) + ' 离线';
+      element('sources').toggleAttribute('data-old',true);
+      if (manual) toast('检查失败，已保留原来的价格');
+      render();
+    } else {
+      element('updated').textContent = '报价加载失败';
+      element('result-count').textContent = '报价加载失败';
+      results.replaceChildren(button('重新加载',() => loadCatalog(true),'secondary','rotate-ccw'));
+    }
+  } finally {
+    clearTimeout(timeout);
+    refreshButton.disabled = false;
   }
 }
+function checkUpdates(manual = false) {
+  if (document.hidden || sheet.open || (!manual && Date.now()-lastCheck < 5*60000)) return;
+  registration?.update().catch(() => {});
+  loadCatalog(manual);
+}
+refreshButton.onclick = () => checkUpdates(true);
 document.addEventListener('DOMContentLoaded',() => {
   if (importingDates) choosePage('renew');
   loadCatalog();
 });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
-
+document.addEventListener('visibilitychange',() => checkUpdates());
+window.addEventListener('pageshow',event => {if (event.persisted) checkUpdates();});
+window.addEventListener('online',() => {lastCheck = 0; checkUpdates();});
+setInterval(() => checkUpdates(),30*60000);
+if ('serviceWorker' in navigator) {
+  const installed = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange',() => {
+    if (!installed) return;
+    if (sheet.open) sheet.addEventListener('close',() => location.reload(),{once:true});
+    else location.reload();
+  });
+  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(value => {registration = value;}).catch(() => {});
+}

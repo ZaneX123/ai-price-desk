@@ -10,15 +10,16 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./style.css">
-  <script defer src="./guide.js"></script>
-  <script defer src="./app.js"></script>
-  <script defer src="./plans.js"></script>
+  <link rel="stylesheet" href="./style.css?v=5">
+  <script defer src="./guide.js?v=5"></script>
+  <script defer src="./app.js?v=5"></script>
+  <script defer src="./plans.js?v=5"></script>
 </head>
 <body>
   <header class="shell top">
     <button id="home" aria-label="回到商店"><img alt="" width="35" height="35" src="./icon-192.png">价签</button>
-    <button id="sources"><span class="dot"></span><span id="updated">数据来源</span><i data-icon="info"></i></button>
+    <button id="sources" aria-label="查看来源、汇率和更新时间"><span class="dot"></span><span id="updated">数据来源</span><i data-icon="info"></i></button>
+    <button id="refresh"><i data-icon="rotate-ccw"></i>检查更新</button>
   </header>
   <main class="shell">
     <section id="shop">
@@ -29,7 +30,7 @@
       </form>
       <div id="discover">
         <button id="starter">
-          <span><strong>第一次买，怎么选？</strong><small>看懂交付方式，避开低价陷阱</small><b>逛前先看 <i data-icon="arrow-right"></i></b></span>
+          <span><strong>第一次买，怎么选？</strong><small>看懂卖家在卖什么，少花冤枉钱</small><b>逛前先看 <i data-icon="arrow-right"></i></b></span>
           <span class="illustration" aria-hidden="true"><i data-icon="shield-check"></i><i data-icon="sparkles"></i><i data-icon="tags"></i></span>
         </button>
         <div id="brands" aria-label="热门商品"></div>
@@ -42,6 +43,7 @@
       </nav>
       <div class="toolbar">
         <span id="result-count" role="status">正在加载…</span>
+        <button id="explore" hidden>逛小店</button>
         <select id="sort" aria-label="排序"><option value="match">综合排序</option><option value="price">价格升序</option><option value="high">价格降序</option></select>
         <button id="filters"><i data-icon="sliders-horizontal"></i>筛选<span id="applied"></span></button>
       </div>

@@ -175,3 +175,25 @@ dialog header{display:flex;justify-content:space-between;align-items:center;padd
   #dock{padding-inline:4px;gap:0}
   #dock button{font-size:10px}
 }
+
+#sources{margin-left:auto}
+#refresh{font-size:13px;color:var(--purple);gap:4px}
+#refresh svg{width:16px}
+#refresh:disabled{opacity:.55}
+#refresh:disabled svg{animation:checking 1.2s linear infinite}
+@keyframes checking{to{transform:rotate(-360deg)}}
+#sources[data-old] .dot{background:#ca7522}
+.subprice{display:block;line-height:1.55;margin-top:2px}
+.new-shop{background:#e3f6f3;color:#18665a;border-radius:7px;padding:3px 8px}
+.plain{padding:12px 14px;margin-top:12px;background:#f0efff;border-radius:12px;color:#39346d}
+.plan-form .caption{margin-top:5px}
+.plan-form{grid-template-columns:minmax(0,1fr)}
+.plan-form input[type=date]{appearance:none;text-align:left}
+@media(max-width:375px){
+  #sources svg,.dot,#refresh svg{display:none}
+  .top{gap:5px}
+  #home{font-size:18px;gap:5px}
+  #home img{width:29px;height:29px}
+}
+#explore{color:#12695e;font-weight:650}
+@media(max-width:360px){.toolbar{gap:6px;font-size:12px}#filters svg{display:none}}

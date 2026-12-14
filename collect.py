@@ -11,7 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import urllib.robotparser
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -339,9 +339,15 @@ def small_market_shops(page, url, policy):
         if count and platform in ('链动小铺', '16688', '云猫寄售', '自建站', '卡密小店', '电子小铺'):
             groups.setdefault(platform, []).append((count, href, clean(cells[0])))
 
-    # 各平台抽取部分在售商品较多的商店，每次只读其公开首页。
+    # 每个平台保留常看店铺，其余店铺按北京时间每天轮换一组。
+    rotating = set()
+    day = datetime.now(timezone(timedelta(hours=8))).date().toordinal()
     for shops in groups.values():
-        for _, href, seller in sorted(shops, reverse=True)[:12]:
+        ranked = sorted(shops, reverse=True)
+        others = sorted(ranked[12:], key=lambda shop: shop[1])
+        daily = [others[(day * 5 + i) % len(others)] for i in range(min(5, len(others)))]
+        rotating.update(urllib.parse.urljoin(url, href) for _, href, _ in daily)
+        for _, href, seller in ranked[:12] + daily:
             mapped_shops[urllib.parse.urljoin(url, href)] = seller
 
     def parse(body, detail):
@@ -369,7 +375,11 @@ def small_market_shops(page, url, policy):
                               target, detail, stock, clean(cells[4])))
         return data
 
-    return public_children(mapped_shops, policy, parse, workers=2)
+    rows = public_children(mapped_shops, policy, parse, workers=2)
+    for row in rows:
+        if row and row['evidence'] in rotating:
+            row['rotating'] = True
+    return rows
 
 
 def regional_prices(page, url, policy):
@@ -480,25 +490,64 @@ def collect(source, old):
     return dict(label=label, url=url, attempted=attempt, **entry)
 
 
+def due(checked, minutes):
+    try:
+        age = datetime.now(timezone.utc) - datetime.fromisoformat(checked)
+        return age.total_seconds() < 0 or age >= timedelta(minutes=minutes)
+    except (TypeError, ValueError):
+        return True
+
+
+def refresh(key, old, scheduled):
+    # 单页快查，多页来源错开刷新，沿用快照时保留原时间和失败标记。
+    interval = {'radar': 0, 'fee': 0, 'china': 0, 'open': 0, 'good': 55}.get(key, 170)
+    if scheduled and old.get('items') and not due(old.get('attempted') or old.get('checked'), interval):
+        return old
+    return collect(key, old)
+
+
+def exchange(old):
+    if old and not due(old.get('checked'), 360):
+        return old
+    try:
+        rows = json.loads(get('https://api.frankfurter.dev/v2/rates?base=USD&quotes=CNY,SGD'))
+        quotes = {r['quote']: r for r in rows if r['base'] == 'USD'}
+        cny, sgd = (float(quotes[k]['rate']) for k in ('CNY', 'SGD'))
+        day = date.fromisoformat(quotes['CNY']['date'])
+        if quotes['SGD']['date'] != day.isoformat() or not (0 < cny < 100 and 0.01 < sgd < 100):
+            raise ValueError('汇率日期或数值异常')
+        return dict(date=day.isoformat(), checked=now(), USD=cny, SGD=round(cny / sgd, 8))
+    except (KeyError, ValueError, TypeError, OSError) as error:
+        print('汇率暂未更新', type(error).__name__)
+        return old
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--previous', type=Path, help='上次部署的报价快照')
+    parser.add_argument('--scheduled', action='store_true', help='按来源的刷新间隔采集')
     args = parser.parse_args()
+    rates = {}
     previous = {}
     for path in (OUTPUT, args.previous):
         if not path or not path.is_file():
             continue
-        for key, entry in json.loads(path.read_text(encoding='utf-8'))['sources'].items():
+        snapshot = json.loads(path.read_text(encoding='utf-8'))
+        if snapshot.get('rates', {}).get('checked', '') > rates.get('checked', ''):
+            rates = snapshot['rates']
+        for key, entry in snapshot['sources'].items():
             current = previous.get(key, {})
             if not current or (entry.get('checked') or '') > (current.get('checked') or ''):
                 previous[key] = entry
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
-        results = dict(zip(SOURCES, pool.map(lambda key: collect(key, previous.get(key, {})), SOURCES)))
+        fx = pool.submit(exchange, rates)
+        results = dict(zip(SOURCES, pool.map(lambda key: refresh(key, previous.get(key, {}), args.scheduled), SOURCES)))
+        rates = fx.result()
     if not any(entry['state'] == 'ok' for entry in results.values()):
         raise SystemExit('数据源全部失败，保留原快照')
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     temporary = OUTPUT.with_suffix('.tmp')
-    temporary.write_text(json.dumps(dict(generated=now(), sources=results),
+    temporary.write_text(json.dumps(dict(generated=now(), rates=rates, sources=results),
                                    ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     os.replace(temporary, OUTPUT)
 
