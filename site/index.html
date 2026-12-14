@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#152f29">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="robots" content="noindex,nofollow">
+  <title>价签 · AI 商品比价</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell">
+      <div class="top"><span class="brand"><span class="mark" aria-hidden="true">¥</span>价签</span><button id="sources" class="source-button" type="button">数据来源</button></div>
+      <h1>AI 商品比价</h1>
+      <p>集中查商家报价、官方订阅和模型 API 单价。</p>
+      <form id="search-form" role="search">
+        <label class="sr" for="search">搜索商品、商家或平台</label>
+        <input id="search" type="search" placeholder="搜索商品、商家或平台" autocomplete="off" spellcheck="false">
+        <button type="submit" aria-label="搜索">搜索</button>
+      </form>
+      <div class="quick" aria-label="常用搜索">
+        <button type="button">Codex</button><button type="button">ChatGPT</button><button type="button">Claude</button><button type="button">Gemini</button>
+      </div>
+    </div>
+  </header>
+  <main class="shell">
+    <nav id="tabs" aria-label="报价类别">
+      <button type="button" data-tab="market" aria-pressed="true">商家报价</button>
+      <button type="button" data-tab="official" aria-pressed="false">官方订阅</button>
+      <button type="button" data-tab="api" aria-pressed="false">模型 API</button>
+      <button type="button" data-tab="open" aria-pressed="false">平台行情</button>
+    </nav>
+    <section aria-labelledby="list-title">
+      <div class="section-head">
+        <div><h2 id="list-title">商家报价</h2><p id="result-count" role="status">正在加载报价…</p></div>
+        <label class="sr" for="sort">排序</label>
+        <select id="sort"><option value="match">按商品</option><option value="price">价格从低到高</option><option value="high">价格从高到低</option></select>
+      </div>
+      <p id="description" class="description"></p>
+      <div id="filters" class="filters">
+        <label class="sr" for="kind">交付方式</label>
+        <select id="kind"><option value="">全部交付方式</option></select>
+        <label class="sr" for="market-source">报价来源</label>
+        <select id="market-source"><option value="">全部来源</option><option value="radar">aiprice</option><option value="good">AI Price Good</option></select>
+        <label class="availability"><input type="checkbox" id="available" checked>隐藏缺货</label>
+      </div>
+      <p id="notice" class="notice" hidden></p>
+      <div id="results"></div>
+      <button id="more" class="more" type="button" hidden>加载更多</button>
+    </section>
+  </main>
+  <dialog id="source-dialog">
+    <form method="dialog"><button class="close" aria-label="关闭">关闭</button></form>
+    <h2>数据来源</h2>
+    <p>时间为北京时间。每条报价提供采集页面和原始入口。</p>
+    <div id="source-list"></div>
+  </dialog>
+  <footer class="shell"><span>价签</span><span id="updated"></span></footer>
+</body>
+</html>
