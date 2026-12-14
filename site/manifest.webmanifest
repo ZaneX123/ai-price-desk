@@ -1,5 +1,5 @@
 {
-  "id": "./", "name": "价签 · AI 商品比价", "short_name": "价签", "lang": "zh-CN",
+  "id": "./", "name": "AI比价", "short_name": "AI比价", "lang": "zh-CN",
   "start_url": "./", "scope": "./", "display": "standalone",
   "background_color": "#f7f7fd", "theme_color": "#f7f7fc",
   "icons": [
