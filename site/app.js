@@ -352,10 +352,11 @@ function fold(title,text) {
   return section;
 }
 function merchantQuestion(item) {
-  const extra = matchPlan(item,'google') ? '已有老账号和过往学生订阅，到期后能续在原账号上吗？需要改区或加入家庭组吗？' :
-    matchPlan(item,'googleTry') ? '这是已开通的独享账号吗？支持 Gemini Pro 吗？' :
-    (matchPlan(item,'plus') || matchPlan(item,'plusTry')) ? '原始邮箱和手机号由谁控制？还有多少用量？如果收不到二次验证码怎么处理？' : '';
-  return '想确认「' + item.title.slice(0,85) + '」这款，' + extra + '买到的是已开通 Plus 的账号吗？能直接登录 ChatGPT 和电脑 Codex 吗？需不需要再接收短信验证码？是否只有我一个人使用？五小时和每周用量还剩多少？承诺独享到哪天？中途失效是换号还是退款？标价 ' + money(item.price,item.currency) +
+  const google = matchPlan(item,'google') || matchPlan(item,'googleTry');
+  const plus = matchPlan(item,'plus') || matchPlan(item,'plusTry');
+  const extra = google ? '这是 Google AI Pro 吗？能使用 Antigravity（反重力）吗？账号地区、资格和剩余额度如何？能否续在原账号上？' :
+    plus ? '这是已开通 ChatGPT Plus 的账号吗？能登录 Codex 吗？剩余用量多少？原始邮箱和手机号由谁控制？' : '';
+  return '想确认「' + item.title.slice(0,85) + '」这款，' + extra + '标价 ' + money(item.price,item.currency) +
     ' 是一份的全部费用吗？用自己的账号还是卖家提供的？支持哪些地区和设备？从什么时候算、能用多久？' +
     (/codex|cursor|编程/i.test(item.search) ? '支持客户端登录吗？还剩多少当期用量？' : '') +
     '需要我提供什么？我不会提供密码、验证码或登录文件。如果不能激活或中途失效，多久内能退款？请在订单平台写清楚。';

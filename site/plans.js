@@ -3,9 +3,9 @@
 // 个人设置只在浏览器保存。首次打开带日期的链接后移除片段。
 const plans = {
   google: {
-    title:'Google AI Pro', label:'给自己的谷歌号充值', brand:'gemini',
+    title:'Google AI Pro', label:'Google AI Pro · 原账号充值', brand:'gemini',
     question:'你要保留自己的 Google 账号吗？',
-    advice:'先看看下次会扣谁的钱，再查还有没有学生价。没到期先别买，谁要密码和验证码都别给。',
+    advice:'需要 Google AI Pro，并使用 Antigravity（反重力）。先确认账号地区、资格和可用额度，再看续费与学生价；购买前向卖家确认实际可用。',
     steps:[
       ['现在先查续费和扣款卡','打开 Google One 核对到期日、下次扣费日和付款方式。若银行卡属于别人，先确认持卡人授权。未获同意就不要继续扣款，在原订阅渠道关闭自动续费，保存确认页面。'],
       ['找不到二步验证怎么办？','先保留已登录的设备。进入 Google 账号的安全设置，核对恢复手机号、邮箱和两步验证。登录时可选“尝试其他方式”，查看手机提示、通行密钥或备用码。恢复手机号未必能充当第二步。恢复后再配置备用验证方式，自己保管备用码。'],
@@ -20,7 +20,7 @@ const plans = {
   plus: {
     title:'ChatGPT Plus', label:'卖家收过验证码的账号', brand:'openai',
     question:'已接过验证码，为什么还会丢号？',
-    advice:'想低价体验 Plus，可以比较已经开通的独享账号。先问清能用多久、用量还剩多少，出问题怎么退。',
+    advice:'ChatGPT Plus 包含 Codex 使用权益，额度和可用性以官方及账号实际情况为准。购买前确认账号可登录 Codex、剩余用量和售后。',
     steps:[
       ['已接码能保证什么？','只代表卖家声称完成过一次短信验证。无法证明你控制原邮箱、手机号或找回流程，也不保证剩余用量、会员时长或下次能登录。'],
       ['首登和整月差在哪？','“1 小时内保首登”通常只处理最初登录失败。月卡日期还没到，也可能因账号收回、订阅撤销或服务限制而无法继续使用。没有承诺的天数不要算进预算。'],
@@ -32,8 +32,8 @@ const plans = {
   }
 };
 // 体验入口使用同一份会员信息，日期与预算不复制。
-plans.plusTry = {...plans.plus, label:'低价 Plus 体验号', advice:'按价格看 Plus 账号。仅店铺链接要进店找原商品，能否使用和独享需问卖家。'};
-plans.googleTry = {...plans.google, label:'低价谷歌体验号', advice:'这是另一个账号，适合体验。你自己的谷歌会员和云盘不会因此续期。'};
+plans.plusTry = {...plans.plus, label:'ChatGPT Plus · 体验号', advice:'ChatGPT Plus 可使用 Codex；请向卖家确认账号实际能登录 Codex、剩余用量和售后。'};
+plans.googleTry = {...plans.google, label:'Google AI Pro · 体验号', advice:'需要 Google AI Pro 和 Antigravity（反重力）；请确认账号实际可用和剩余额度。这是另一个账号，不会续期自己的谷歌会员。'};
 const renewalKeys = ['google','plus'];
 function validDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
