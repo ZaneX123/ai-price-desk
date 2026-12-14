@@ -205,6 +205,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0}
 #scroll-control{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:2;display:flex;flex-direction:column;align-items:center;width:32px;color:#6252a9;opacity:.45;transition:opacity .25s}
 #scroll-control.active,#scroll-control:focus-within{opacity:.95}
 #scroll-percent{font-size:10px;font-weight:650;background:#f7f7fccc;border-radius:8px;line-height:18px}
-#scroll-slider{writing-mode:vertical-lr;direction:rtl;width:30px;height:126px;margin:0;accent-color:#7966ce;touch-action:none;cursor:pointer}
+#scroll-slider{writing-mode:vertical-lr;direction:ltr;appearance:none;-webkit-appearance:none;width:30px;height:clamp(180px,42vh,350px);margin:0;background:transparent;touch-action:none;cursor:pointer}
+#scroll-slider::-webkit-slider-runnable-track{width:3px;height:100%;border-radius:4px;background:#b9afd9}
+#scroll-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:8px;height:8px;border-radius:50%;background:#6856bd;box-shadow:0 0 0 2px #ffffffcc;margin-left:-2.5px}
+#scroll-slider::-moz-range-track{width:3px;border-radius:4px;background:#b9afd9}
+#scroll-slider::-moz-range-thumb{width:8px;height:8px;border:0;border-radius:50%;background:#6856bd}
 #scroll-top{width:30px;min-height:32px;font-size:19px;color:#6252a9;background:#f7f7fccc;border-radius:50%}
 body:has(dialog[open]) #scroll-control{visibility:hidden}
