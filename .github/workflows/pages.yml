@@ -1,0 +1,56 @@
+name: 更新报价并发布
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3-21/3 * * *'
+    - cron: '23 0 * * 0,2-6'
+    - cron: '23 0 * * 1'
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: price-desk-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: 复用已部署的报价快照
+        env:
+          CATALOG_URL: ${{ format('{0}/catalog.json', steps.pages.outputs.base_url) }}
+        run: |
+          if [ -n "$CATALOG_URL" ]; then
+            if curl --fail --silent --show-error --max-time 20 "$CATALOG_URL" -o .previous.json &&
+               python -c "import json; assert isinstance(json.load(open('.previous.json'))['sources'], dict)"; then
+              mv .previous.json site/catalog.json
+            fi
+          fi
+      - name: 采集报价
+        run: python collect.py
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deploy
+
+
+      - name: 每周保存一次报价基线
+        if: github.event_name == 'schedule' && github.event.schedule == '23 0 * * 1'
+        run: |
+          git add site/catalog.json
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m '刷新公开报价基线'
+            git push origin HEAD:main
+          fi

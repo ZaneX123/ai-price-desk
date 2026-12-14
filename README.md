@@ -25,7 +25,7 @@ python -m http.server 8765 --bind 127.0.0.1 --directory site
 
 ## 托管和安装
 
-仓库附带 GitHub Pages Actions 配置。启用 Pages 时选择 GitHub Actions，首次发布后把站点的 `catalog.json` 完整网址设置为仓库变量 `CATALOG_URL`，以便下一次从线上快照继续更新。工作流每三小时运行，具体触发时间受 GitHub 调度影响。GitHub Free 的 Pages 需公开仓库。
+仓库附带 GitHub Pages Actions 配置。启用 Pages 时选择 GitHub Actions。工作流从已部署的网站取最近快照作为更新基线，每三小时运行，并每周在仓库保存一次新快照。具体触发时间受 GitHub 调度影响。GitHub Free 的 Pages 需公开仓库。
 
 在 iPhone 的 Safari 打开部署后的 HTTPS 地址，点分享，选「添加到主屏幕」，打开「作为网页 App 打开」，再点「添加」。首次联网加载后，网页可离线浏览最近缓存的报价。 [Apple 安装说明](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/27/ios/27)
 
